@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -18,20 +17,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-
 import androidx.hilt.navigation.compose.hiltViewModel
-
+import com.example.travelcopilot.domain.state.TripState
 import com.example.travelcopilot.domain.model.Trip
-import com.example.travelcopilot.domain.model.TripState
-
-import com.example.travelcopilot.viewmodel.TripViewModel
+import com.example.travelcopilot.viewmodel.trip.TripViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -41,12 +35,10 @@ fun TripScreen(
     viewModel: TripViewModel = hiltViewModel()
 ) {
 
-    val trips by viewModel.trips
-        .collectAsState(initial = emptyList())
+    val trips by viewModel.trips.collectAsState()
 
     Scaffold(
         modifier = modifier,
-
         topBar = {
             TopAppBar(
                 title = {
@@ -58,27 +50,28 @@ fun TripScreen(
 
         if (trips.isEmpty()) {
 
-            EmptyTripContent(
-                padding = padding
-            )
+            EmptyTripContent(padding)
 
         } else {
 
             TripListContent(
                 trips = trips,
-
                 padding = padding,
 
-                onStart = { tripId ->
-                    viewModel.startTrip(tripId)
+                onStartTrip = {
+                    viewModel.startTrip()
                 },
 
-                onStop = { tripId ->
-                    viewModel.stopTrip(tripId)
+                onPauseTrip = {
+                    viewModel.pauseTrip()
                 },
 
-                onComplete = { tripId ->
-                    viewModel.completeTrip(tripId)
+                onResumeTrip = {
+                    viewModel.resumeTrip()
+                },
+
+                onCompleteTrip = {
+                    viewModel.completeTrip()
                 },
 
                 onOpenChat = onOpenChat
@@ -103,16 +96,13 @@ private fun EmptyTripContent(
 
         Text(
             text = "No trips yet",
-
-            style =
-                MaterialTheme.typography.headlineSmall
+            style = MaterialTheme.typography.headlineSmall
         )
 
         Spacer(modifier = Modifier.height(8.dp))
 
         Text(
-            text =
-                "Create a trip to begin your journey."
+            text = "Create a trip to begin your journey."
         )
     }
 }
@@ -120,14 +110,12 @@ private fun EmptyTripContent(
 @Composable
 private fun TripListContent(
     trips: List<Trip>,
-
     padding: PaddingValues,
 
-    onStart: (Long) -> Unit,
-
-    onStop: (Long) -> Unit,
-
-    onComplete: (Long) -> Unit,
+    onStartTrip: () -> Unit,
+    onPauseTrip: () -> Unit,
+    onResumeTrip: () -> Unit,
+    onCompleteTrip: () -> Unit,
 
     onOpenChat: (Long) -> Unit
 ) {
@@ -140,24 +128,16 @@ private fun TripListContent(
 
         items(
             items = trips,
-            key = { trip -> trip.id }
+            key = { it.id }
         ) { trip ->
 
             TripItem(
-
                 trip = trip,
 
-                onStart = {
-                    onStart(trip.id)
-                },
-
-                onStop = {
-                    onStop(trip.id)
-                },
-
-                onComplete = {
-                    onComplete(trip.id)
-                },
+                onStartTrip = onStartTrip,
+                onPauseTrip = onPauseTrip,
+                onResumeTrip = onResumeTrip,
+                onCompleteTrip = onCompleteTrip,
 
                 onOpenChat = {
                     onOpenChat(trip.id)
@@ -171,11 +151,10 @@ private fun TripListContent(
 fun TripItem(
     trip: Trip,
 
-    onStart: () -> Unit,
-
-    onStop: () -> Unit,
-
-    onComplete: () -> Unit,
+    onStartTrip: () -> Unit,
+    onPauseTrip: () -> Unit,
+    onResumeTrip: () -> Unit,
+    onCompleteTrip: () -> Unit,
 
     onOpenChat: () -> Unit
 ) {
@@ -192,98 +171,148 @@ fun TripItem(
 
             Text(
                 text = trip.name,
-
-                style =
-                    MaterialTheme.typography.titleLarge
+                style = MaterialTheme.typography.titleLarge
             )
 
             Spacer(modifier = Modifier.height(6.dp))
 
             Text(
-                text =
-                    "Destination: ${
-                        trip.destinationName
-                            ?: "Unknown"
-                    }"
+                text = "Destination: ${trip.destinationName ?: "Unknown"}"
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
-
             Text(
-                text = "State: ${trip.state}"
+                text = "State: ${trip.state::class.simpleName}"
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
-
             Text(
-                text =
-                    "Distance: ${
-                        (trip.totalDistanceMeters / 1000.0)
-                    } km"
+                text = "Distance: ${trip.totalDistanceMeters / 1000.0} km"
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
             when (trip.state) {
 
-                TripState.CREATED -> {
+                // =====================================================
+                // READY
+                // =====================================================
 
-                    Button(onClick = onStart) {
+                is TripState.Idle -> {
+
+                    Button(
+                        onClick = onStartTrip
+                    ) {
                         Text("Start Trip")
                     }
                 }
 
-                TripState.DRIVING,
-                TripState.IDLE -> {
+                // =====================================================
+                // TRANSITIONAL
+                // =====================================================
+
+                is TripState.Starting,
+                is TripState.Pausing,
+                is TripState.Resuming,
+                is TripState.Stopping -> {
+
+                    Text("Updating trip status...")
+                }
+
+                // =====================================================
+                // ACTIVE
+                // =====================================================
+
+                is TripState.Active -> {
 
                     Column(
-                        verticalArrangement =
-                            Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
 
-                        Button(onClick = onStop) {
-                            Text("Stop")
+                        Button(
+                            onClick = onPauseTrip
+                        ) {
+                            Text("Pause")
                         }
 
-                        Button(onClick = onOpenChat) {
+                        Button(
+                            onClick = onOpenChat
+                        ) {
                             Text("Open Chat")
                         }
                     }
                 }
 
-                TripState.STOPPED,
-                TripState.PARKED -> {
+                // =====================================================
+                // PAUSED
+                // =====================================================
+
+                is TripState.Paused -> {
 
                     Column(
-                        verticalArrangement =
-                            Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
 
-                        Button(onClick = onStart) {
+                        Button(
+                            onClick = onResumeTrip
+                        ) {
                             Text("Resume")
                         }
 
-                        Button(onClick = onComplete) {
+                        Button(
+                            onClick = onCompleteTrip
+                        ) {
                             Text("Complete Trip")
                         }
 
-                        Button(onClick = onOpenChat) {
+                        Button(
+                            onClick = onOpenChat
+                        ) {
                             Text("Open Chat")
                         }
                     }
                 }
 
-                TripState.COMPLETED -> {
+                // =====================================================
+                // COMPLETED
+                // =====================================================
+
+                is TripState.Completed -> {
 
                     Column(
-                        verticalArrangement =
-                            Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
 
                         Text("Trip completed")
 
-                        Button(onClick = onOpenChat) {
+                        Button(
+                            onClick = onOpenChat
+                        ) {
                             Text("View Chat")
+                        }
+                    }
+                }
+
+                // =====================================================
+                // ERROR
+                // =====================================================
+
+                is TripState.Error -> {
+
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+
+                        Text("Something went wrong")
+
+                        Button(
+                            onClick = onStartTrip
+                        ) {
+                            Text("Retry")
+                        }
+
+                        Button(
+                            onClick = onOpenChat
+                        ) {
+                            Text("Open Chat")
                         }
                     }
                 }

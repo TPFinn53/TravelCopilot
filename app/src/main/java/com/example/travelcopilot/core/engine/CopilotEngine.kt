@@ -5,8 +5,8 @@ import com.example.travelcopilot.core.engine.VoiceCommandParser.extractNote
 import com.example.travelcopilot.core.model.CopilotResponse
 import com.example.travelcopilot.core.model.VoiceCommand
 
-import com.example.travelcopilot.domain.model.TripEvent
-import com.example.travelcopilot.domain.model.TripState
+import com.example.travelcopilot.domain.event.TripEvent
+import com.example.travelcopilot.domain.state.TripState
 
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow

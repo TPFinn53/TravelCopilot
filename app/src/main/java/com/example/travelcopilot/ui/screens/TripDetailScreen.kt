@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
@@ -18,22 +17,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
-
+import com.example.travelcopilot.domain.state.TripState
 import com.example.travelcopilot.domain.model.Trip
-import com.example.travelcopilot.domain.model.TripState
-
-import com.example.travelcopilot.viewmodel.TripViewModel
+import com.example.travelcopilot.viewmodel.trip.TripViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -50,15 +44,10 @@ fun TripDetailScreen(
 
     Scaffold(
         modifier = modifier,
-
         topBar = {
-
             TopAppBar(
                 title = {
-
-                    Text(
-                        text = trip?.name ?: "Trip"
-                    )
+                    Text(text = trip?.name ?: "Trip")
                 }
             )
         }
@@ -67,37 +56,32 @@ fun TripDetailScreen(
         val currentTrip = trip
 
         if (currentTrip == null) {
-
-            LoadingTripContent(
-                padding = padding
-            )
-
+            LoadingTripContent(padding)
             return@Scaffold
         }
 
         TripDetailContent(
-
             trip = currentTrip,
-
             padding = padding,
 
-            onStart = {
-                viewModel.startTrip(tripId)
+            onStartTrip = {
+                viewModel.startTrip()
             },
 
-            onStop = {
-                viewModel.stopTrip(tripId)
+            onPauseTrip = {
+                viewModel.pauseTrip()
             },
 
-            onComplete = {
-                viewModel.completeTrip(tripId)
+            onResumeTrip = {
+                viewModel.resumeTrip()
+            },
+
+            onCompleteTrip = {
+                viewModel.completeTrip()
             },
 
             onOpenChat = {
-
-                navController.navigate(
-                    "chat/$tripId"
-                )
+                navController.navigate("chat/$tripId")
             }
         )
     }
@@ -112,7 +96,6 @@ private fun LoadingTripContent(
         modifier = Modifier
             .fillMaxSize()
             .padding(padding),
-
         contentAlignment = Alignment.Center
     ) {
 
@@ -123,17 +106,17 @@ private fun LoadingTripContent(
 @Composable
 private fun TripDetailContent(
     trip: Trip,
-
     padding: PaddingValues,
 
-    onStart: () -> Unit,
-
-    onStop: () -> Unit,
-
-    onComplete: () -> Unit,
+    onStartTrip: () -> Unit,
+    onPauseTrip: () -> Unit,
+    onResumeTrip: () -> Unit,
+    onCompleteTrip: () -> Unit,
 
     onOpenChat: () -> Unit
 ) {
+
+    val state = trip.state
 
     Column(
         modifier = Modifier
@@ -141,8 +124,7 @@ private fun TripDetailContent(
             .padding(padding)
             .padding(16.dp),
 
-        verticalArrangement =
-            Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
 
         Card(
@@ -155,109 +137,100 @@ private fun TripDetailContent(
 
                 Text(
                     text = trip.name,
-
-                    style =
-                        MaterialTheme.typography.headlineSmall
+                    style = MaterialTheme.typography.headlineSmall
                 )
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text(
-                    text =
-                        "Destination: ${
-                            trip.destinationName
-                                ?: "Unknown"
-                        }"
-                )
-
-                Text(
-                    text =
-                        "State: ${trip.state}"
-                )
-
-                Text(
-                    text =
-                        "Distance: ${
-                            trip.totalDistanceMeters / 1000.0
-                        } km"
-                )
-
-                Text(
-                    text =
-                        "Drive Time: ${
-                            trip.driveTimeMs / 60000
-                        } min"
-                )
-
-                Text(
-                    text =
-                        "Idle Time: ${
-                            trip.idleTimeMs / 60000
-                        } min"
-                )
+                Text("Destination: ${trip.destinationName ?: "Unknown"}")
+                Text("State: $state")
+                Text("Distance: ${trip.totalDistanceMeters / 1000.0} km")
+                Text("Drive Time: ${trip.driveTimeMs / 60000} min")
+                Text("Idle Time: ${trip.idleTimeMs / 60000} min")
             }
         }
 
-        when (trip.state) {
+        when (state) {
 
-            TripState.CREATED -> {
+            // =====================================================
+            // IDLE
+            // =====================================================
+
+            is TripState.Idle -> {
 
                 Button(
-                    onClick = onStart,
+                    onClick = onStartTrip,
                     modifier = Modifier.fillMaxWidth()
                 ) {
-
                     Text("Start Trip")
                 }
             }
 
-            TripState.DRIVING,
-            TripState.IDLE -> {
+            // =====================================================
+            // TRANSITION STATES
+            // =====================================================
+
+            is TripState.Starting,
+            is TripState.Pausing,
+            is TripState.Resuming,
+            is TripState.Stopping -> {
+
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+
+                    CircularProgressIndicator()
+                }
+            }
+
+            // =====================================================
+            // ACTIVE
+            // =====================================================
+
+            is TripState.Active -> {
 
                 Column(
-                    verticalArrangement =
-                        Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
 
                     Button(
-                        onClick = onStop,
+                        onClick = onPauseTrip,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-
-                        Text("Stop")
+                        Text("Pause Trip")
                     }
 
                     Button(
                         onClick = onOpenChat,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-
                         Text("Open Chat")
                     }
                 }
             }
 
-            TripState.STOPPED,
-            TripState.PARKED -> {
+            // =====================================================
+            // PAUSED
+            // =====================================================
+
+            is TripState.Paused -> {
 
                 Column(
-                    verticalArrangement =
-                        Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
 
                     Button(
-                        onClick = onStart,
+                        onClick = onResumeTrip,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-
-                        Text("Resume")
+                        Text("Resume Trip")
                     }
 
                     Button(
-                        onClick = onComplete,
+                        onClick = onCompleteTrip,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-
                         Text("Complete Trip")
                     }
 
@@ -265,32 +238,56 @@ private fun TripDetailContent(
                         onClick = onOpenChat,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-
                         Text("Open Chat")
                     }
                 }
             }
 
-            TripState.COMPLETED -> {
+            // =====================================================
+            // COMPLETED
+            // =====================================================
+
+            is TripState.Completed -> {
 
                 Column(
-                    verticalArrangement =
-                        Arrangement.spacedBy(8.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
 
                     Text(
                         text = "Trip completed",
-
-                        style =
-                            MaterialTheme.typography.bodyLarge
+                        style = MaterialTheme.typography.bodyLarge
                     )
 
                     Button(
                         onClick = onOpenChat,
                         modifier = Modifier.fillMaxWidth()
                     ) {
-
                         Text("View Chat")
+                    }
+                }
+            }
+
+            // =====================================================
+            // ERROR
+            // =====================================================
+
+            is TripState.Error -> {
+
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+
+                    Text(
+                        text = "Trip encountered an error",
+                        color = MaterialTheme.colorScheme.error,
+                        style = MaterialTheme.typography.bodyLarge
+                    )
+
+                    Button(
+                        onClick = onCompleteTrip,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text("Stop Trip")
                     }
                 }
             }

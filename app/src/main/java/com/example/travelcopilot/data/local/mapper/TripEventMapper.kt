@@ -1,459 +1,250 @@
 package com.example.travelcopilot.data.local.mapper
 
 import com.example.travelcopilot.data.local.entity.TripEventEntity
-import com.example.travelcopilot.domain.model.TripEvent
-import com.example.travelcopilot.domain.model.TripEventType
+import com.example.travelcopilot.domain.event.TripEvent
+import com.example.travelcopilot.domain.event.TripEvent.*
+import com.example.travelcopilot.domain.event.TripEventType
+import com.example.travelcopilot.domain.state.TripState
+import com.example.travelcopilot.domain.state.TripStateKey
 
-// =============================================================
-// Entity -> Domain
-// =============================================================
+// ============================================================
+// DOMAIN -> ENTITY
+// ============================================================
 
-fun TripEventEntity.toTripEvent(): TripEvent{
-
-    return when (type) {
-
-        // =====================================================
-        // Lifecycle
-        // =====================================================
-
-        TripEventType.TRIP_CREATED -> {
-
-            TripEvent.TripCreated(
-                tripId = tripId,
-                timestamp = timestamp
-            )
-        }
-
-        TripEventType.TRIP_STARTED -> {
-
-            TripEvent.TripStarted(
-                tripId = tripId,
-                timestamp = timestamp
-            )
-        }
-
-        TripEventType.TRIP_STOPPED -> {
-
-            TripEvent.TripStopped(
-                tripId = tripId,
-                timestamp = timestamp
-            )
-        }
-
-        TripEventType.TRIP_COMPLETED -> {
-
-            TripEvent.TripCompleted(
-                tripId = tripId,
-                timestamp = timestamp
-            )
-        }
-
-        // =====================================================
-        // Movement
-        // =====================================================
-
-        TripEventType.DRIVE_STARTED -> {
-
-            TripEvent.DrivingDetected(
-                tripId = tripId,
-                timestamp = timestamp,
-                speedMps = speedMps ?: 0f
-            )
-        }
-
-        TripEventType.IDLE_DETECTED -> {
-
-            TripEvent.IdleDetected(
-                tripId = tripId,
-                timestamp = timestamp,
-                durationMs = durationMs ?: 0L
-            )
-        }
-
-        TripEventType.PARKED -> {
-
-            TripEvent.Parked(
-                tripId = tripId,
-                timestamp = timestamp
-            )
-        }
-
-        // =====================================================
-        // Navigation
-        // =====================================================
-
-        TripEventType.NAVIGATION_STARTED -> {
-
-            TripEvent.NavigationStarted(
-                tripId = tripId,
-                timestamp = timestamp,
-                destinationName = metadata
-            )
-        }
-
-        TripEventType.DESTINATION_ARRIVED -> {
-
-            TripEvent.DestinationArrived(
-                tripId = tripId,
-                timestamp = timestamp,
-                destinationName = metadata
-            )
-        }
-
-        // =====================================================
-        // Journey moments
-        // =====================================================
-
-        TripEventType.FUEL_STOP -> {
-
-            TripEvent.FuelStop(
-                tripId = tripId,
-                timestamp = timestamp,
-                locationName = locationName
-            )
-        }
-
-        TripEventType.REST_STOP -> {
-
-            TripEvent.RestStop(
-                tripId = tripId,
-                timestamp = timestamp,
-                locationName = locationName
-            )
-        }
-
-        TripEventType.FOOD_STOP -> {
-
-            TripEvent.FoodStop(
-                tripId = tripId,
-                timestamp = timestamp,
-                locationName = locationName
-            )
-        }
-
-        TripEventType.SCENIC_STOP -> {
-
-            TripEvent.ScenicStop(
-                tripId = tripId,
-                timestamp = timestamp,
-                locationName = locationName
-            )
-        }
-
-        // =====================================================
-        // User interactions
-        // =====================================================
-
-        TripEventType.USER_NOTE -> {
-
-            TripEvent.UserNote(
-                tripId = tripId,
-                timestamp = timestamp,
-                text = message ?: ""
-            )
-        }
-
-        TripEventType.VOICE_NOTE -> {
-
-            TripEvent.VoiceNote(
-                tripId = tripId,
-                timestamp = timestamp,
-                transcript = message ?: ""
-            )
-        }
-
-        // =====================================================
-        // AI interactions
-        // =====================================================
-
-        TripEventType.USER_MESSAGE -> {
-
-            TripEvent.UserMessage(
-                tripId = tripId,
-                timestamp = timestamp,
-                text = message ?: ""
-            )
-        }
-
-        TripEventType.AI_MESSAGE -> {
-
-            TripEvent.AiMessage(
-                tripId = tripId,
-                timestamp = timestamp,
-                text = message ?: ""
-            )
-        }
-
-        // =====================================================
-        // Media
-        // =====================================================
-
-        TripEventType.PHOTO_CAPTURED -> {
-
-            TripEvent.PhotoCaptured(
-                tripId = tripId,
-                timestamp = timestamp,
-                uri = uri ?: ""
-            )
-        }
-
-        // =====================================================
-        // System
-        // =====================================================
-
-        TripEventType.ERROR -> {
-
-            TripEvent.Error(
-                tripId = tripId,
-                timestamp = timestamp,
-                message = message ?: ""
-            )
-        }
-
-        TripEventType.WARNING -> {
-
-            TripEvent.Warning(
-                tripId = tripId,
-                timestamp = timestamp,
-                message = message ?: ""
-            )
-        }
-    }
-}
-
-// =============================================================
-// Domain -> Entity
-// =============================================================
-
-fun TripEvent.toEntity(): TripEventEntity{
+fun TripEvent.toEntity(): TripEventEntity {
 
     return when (this) {
 
-        // =====================================================
-        // Lifecycle
-        // =====================================================
-
-        is TripEvent.TripCreated -> {
-
+        is TripEvent.TripCreated ->
             TripEventEntity(
+                id = 0,
                 tripId = tripId,
                 type = TripEventType.TRIP_CREATED,
                 timestamp = timestamp
             )
-        }
 
-        is TripEvent.TripStarted -> {
-
+        is TripEvent.TripStarted ->
             TripEventEntity(
+                id = 0,
                 tripId = tripId,
                 type = TripEventType.TRIP_STARTED,
                 timestamp = timestamp
             )
-        }
 
-        is TripEvent.TripStopped -> {
-
+        is TripEvent.TripStopped ->
             TripEventEntity(
+                id = 0,
                 tripId = tripId,
                 type = TripEventType.TRIP_STOPPED,
                 timestamp = timestamp
             )
-        }
 
-        is TripEvent.TripCompleted -> {
-
+        is TripEvent.TripCompleted ->
             TripEventEntity(
+                id = 0,
                 tripId = tripId,
                 type = TripEventType.TRIP_COMPLETED,
                 timestamp = timestamp
             )
-        }
 
-        // =====================================================
-        // Movement
-        // =====================================================
-
-        is TripEvent.DrivingDetected -> {
-
+        is TripEvent.DrivingDetected ->
             TripEventEntity(
+                id = 0,
                 tripId = tripId,
-                type = TripEventType.DRIVE_STARTED,
+                type = TripEventType.DRIVING_DETECTED,
                 timestamp = timestamp,
-                speedMps = speedMps
+                floatValue = speedMps
             )
-        }
 
-        is TripEvent.IdleDetected -> {
-
+        is TripEvent.IdleDetected ->
             TripEventEntity(
+                id = 0,
                 tripId = tripId,
                 type = TripEventType.IDLE_DETECTED,
                 timestamp = timestamp,
-                durationMs = durationMs
+                longValue = durationMs
             )
-        }
 
-        is TripEvent.Parked -> {
-
+        is TripEvent.Parked ->
             TripEventEntity(
+                id = 0,
                 tripId = tripId,
                 type = TripEventType.PARKED,
                 timestamp = timestamp
             )
-        }
 
-        // =====================================================
-        // Navigation
-        // =====================================================
-
-        is TripEvent.NavigationStarted -> {
-
+        is TripEvent.NavigationStarted ->
             TripEventEntity(
+                id = 0,
                 tripId = tripId,
                 type = TripEventType.NAVIGATION_STARTED,
                 timestamp = timestamp,
-                metadata = destinationName
+                textValue = destinationName
             )
-        }
 
-        is TripEvent.DestinationArrived -> {
-
+        is TripEvent.DestinationArrived ->
             TripEventEntity(
+                id = 0,
                 tripId = tripId,
                 type = TripEventType.DESTINATION_ARRIVED,
                 timestamp = timestamp,
-                metadata = destinationName
+                textValue = destinationName
             )
-        }
 
-        // =====================================================
-        // Journey moments
-        // =====================================================
-
-        is TripEvent.FuelStop -> {
-
+        is TripEvent.UserMessage ->
             TripEventEntity(
-                tripId = tripId,
-                type = TripEventType.FUEL_STOP,
-                timestamp = timestamp,
-                locationName = locationName
-            )
-        }
-
-        is TripEvent.RestStop -> {
-
-            TripEventEntity(
-                tripId = tripId,
-                type = TripEventType.REST_STOP,
-                timestamp = timestamp,
-                locationName = locationName
-            )
-        }
-
-        is TripEvent.FoodStop -> {
-
-            TripEventEntity(
-                tripId = tripId,
-                type = TripEventType.FOOD_STOP,
-                timestamp = timestamp,
-                locationName = locationName
-            )
-        }
-
-        is TripEvent.ScenicStop -> {
-
-            TripEventEntity(
-                tripId = tripId,
-                type = TripEventType.SCENIC_STOP,
-                timestamp = timestamp,
-                locationName = locationName
-            )
-        }
-
-        // =====================================================
-        // User interactions
-        // =====================================================
-
-        is TripEvent.UserNote -> {
-
-            TripEventEntity(
-                tripId = tripId,
-                type = TripEventType.USER_NOTE,
-                timestamp = timestamp,
-                message = text
-            )
-        }
-
-        is TripEvent.VoiceNote -> {
-
-            TripEventEntity(
-                tripId = tripId,
-                type = TripEventType.VOICE_NOTE,
-                timestamp = timestamp,
-                message = transcript
-            )
-        }
-
-        // =====================================================
-        // AI interactions
-        // =====================================================
-
-        is TripEvent.UserMessage -> {
-
-            TripEventEntity(
+                id = 0,
                 tripId = tripId,
                 type = TripEventType.USER_MESSAGE,
                 timestamp = timestamp,
-                message = text
+                textValue = text
             )
-        }
 
-        is TripEvent.AiMessage -> {
-
+        is TripEvent.AiMessage ->
             TripEventEntity(
+                id = 0,
                 tripId = tripId,
                 type = TripEventType.AI_MESSAGE,
                 timestamp = timestamp,
-                message = text
+                textValue = text
             )
-        }
 
-        // =====================================================
-        // Media
-        // =====================================================
-
-        is TripEvent.PhotoCaptured -> {
-
+        is TripEvent.Warning ->
             TripEventEntity(
-                tripId = tripId,
-                type = TripEventType.PHOTO_CAPTURED,
-                timestamp = timestamp,
-                uri = uri
-            )
-        }
-
-        // =====================================================
-        // System
-        // =====================================================
-
-        is TripEvent.Error -> {
-
-            TripEventEntity(
-                tripId = tripId,
-                type = TripEventType.ERROR,
-                timestamp = timestamp,
-                message = message
-            )
-        }
-
-        is TripEvent.Warning -> {
-
-            TripEventEntity(
+                id = 0,
                 tripId = tripId,
                 type = TripEventType.WARNING,
                 timestamp = timestamp,
-                message = message
+                textValue = message
             )
-        }
+
+        is TripEvent.Error ->
+            TripEventEntity(
+                id = 0,
+                tripId = tripId,
+                type = TripEventType.ERROR,
+                timestamp = timestamp,
+                textValue = message
+            )
+
+        is TripEvent.StateTransitionAccepted ->
+            TripEventEntity(
+                id = 0,
+                tripId = tripId,
+                type = TripEventType.STATE_TRANSITION_ACCEPTED,
+                timestamp = timestamp,
+                fromState = from.toKey(),
+                toState = to.toKey(),
+                eventType = eventType
+            )
+
+        is TripEvent.StateTransitionRejected ->
+            TripEventEntity(
+                id = 0,
+                tripId = tripId,
+                type = TripEventType.STATE_TRANSITION_REJECTED,
+                timestamp = timestamp,
+                fromState = from.toKey(),
+                eventType = eventType,
+                textValue = reason
+            )
+
+        is TripEvent.FoodStop,
+        is TripEvent.FuelStop,
+        is TripEvent.RestStop,
+        is TripEvent.ScenicStop,
+        is TripEvent.UserNote,
+        is TripEvent.VoiceNote,
+        is TripEvent.PhotoCaptured,
+        is TripEvent.OffRouteDetected,
+        is TripEvent.TripStopEvent ->
+            throw IllegalStateException("Event not implemented in mapper yet: $this")
+    }
+}
+
+// ============================================================
+// ENTITY -> DOMAIN
+// ============================================================
+fun TripEventEntity.toDomain(): TripEvent {
+
+    return when (type) {
+
+        TripEventType.TRIP_CREATED ->
+            TripEvent.TripCreated(timestamp, tripId)
+
+        TripEventType.TRIP_STARTED ->
+            TripEvent.TripStarted(timestamp, tripId)
+
+        TripEventType.TRIP_STOPPED ->
+            TripEvent.TripStopped(timestamp, tripId)
+
+        TripEventType.TRIP_COMPLETED ->
+            TripEvent.TripCompleted(timestamp, tripId)
+
+        TripEventType.DRIVING_DETECTED ->
+            TripEvent.DrivingDetected(timestamp, tripId, floatValue ?: 0f)
+
+        TripEventType.IDLE_DETECTED ->
+            TripEvent.IdleDetected(timestamp, tripId, longValue ?: 0L)
+
+        TripEventType.PARKED ->
+            TripEvent.Parked(timestamp, tripId)
+
+        TripEventType.NAVIGATION_STARTED ->
+            TripEvent.NavigationStarted(timestamp, tripId, textValue.orEmpty())
+
+        TripEventType.DESTINATION_ARRIVED ->
+            TripEvent.DestinationArrived(timestamp, tripId, textValue.orEmpty())
+
+        TripEventType.USER_MESSAGE ->
+            TripEvent.UserMessage(timestamp, tripId, textValue.orEmpty())
+
+        TripEventType.AI_MESSAGE ->
+            TripEvent.AiMessage(timestamp, tripId, textValue.orEmpty())
+
+        TripEventType.WARNING ->
+            TripEvent.Warning(timestamp, tripId, textValue.orEmpty())
+
+        TripEventType.ERROR ->
+            TripEvent.Error(timestamp, tripId, textValue.orEmpty())
+
+        TripEventType.STATE_TRANSITION_ACCEPTED ->
+            TripEvent.StateTransitionAccepted(
+                timestamp,
+                tripId,
+                fromState?.toTripState() ?: TripState.Error,
+                toState?.toTripState() ?: TripState.Error,
+                eventType ?: TripEventType.ERROR
+            )
+
+        TripEventType.STATE_TRANSITION_REJECTED ->
+            TripEvent.StateTransitionRejected(
+                timestamp,
+                tripId,
+                fromState?.toTripState() ?: TripState.Error,
+                eventType ?: TripEventType.ERROR,
+                reason = textValue.orEmpty()
+            )
+
+        TripEventType.FUEL_STOP ->
+            throw IllegalStateException("Not implemented")
+
+        TripEventType.REST_STOP ->
+            throw IllegalStateException("Not implemented")
+
+        TripEventType.SCENIC_STOP ->
+            throw IllegalStateException("Not implemented")
+
+        TripEventType.FOOD_STOP ->
+            throw IllegalStateException("Not implemented")
+
+        TripEventType.USER_NOTE ->
+            throw IllegalStateException("Not implemented")
+
+        TripEventType.VOICE_NOTE ->
+            throw IllegalStateException("Not implemented")
+
+        TripEventType.PHOTO_CAPTURED ->
+            throw IllegalStateException("Not implemented")
     }
 }

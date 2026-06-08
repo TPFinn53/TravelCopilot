@@ -4,6 +4,7 @@ import com.example.travelcopilot.core.analytics.TripAnalytics
 import com.example.travelcopilot.data.repository.ChatRepository
 import com.example.travelcopilot.data.repository.TripEventRepository
 import com.example.travelcopilot.data.repository.TripRepository
+import com.example.travelcopilot.domain.constants.QueryLimits
 import com.example.travelcopilot.infra.location.LocationProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,7 +28,7 @@ class ContextProvider @Inject constructor(
         val location = locationProvider.getCurrentLocation()
 
         // ✅ Messages (LIMIT to recent)
-        val messages = chatRepository.getRecentMessages(tripId)
+        val messages = chatRepository.getRecentMessages(tripId, QueryLimits.CHAT_MESSAGES)
 
         // ✅ Time calculations (basic version)
         val currentTime = System.currentTimeMillis()

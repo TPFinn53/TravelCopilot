@@ -1,6 +1,6 @@
 package com.example.travelcopilot.core.analytics
 
-import com.example.travelcopilot.domain.model.TripEvent
+import com.example.travelcopilot.domain.event.TripEvent
 
 object TripAnalytics {
 

@@ -4,12 +4,9 @@ import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.viewModels
-import androidx.lifecycle.viewmodel.compose.viewModel
 import dagger.hilt.android.AndroidEntryPoint
 import com.example.travelcopilot.infra.copilot.CopilotService
 import com.example.travelcopilot.ui.navigation.AppNavigation
-import com.example.travelcopilot.ui.screens.MainScreen
 import com.example.travelcopilot.ui.theme.TravelCopilotTheme
 
 @AndroidEntryPoint

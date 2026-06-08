@@ -1,6 +1,5 @@
-package com.example.travelcopilot.ui.screens.settings
+package com.example.travelcopilot.ui.storage
 
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -10,29 +9,31 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.travelcopilot.viewmodel.SettingsViewModel
+import com.example.travelcopilot.viewmodel.storage.StorageEvent
+import com.example.travelcopilot.viewmodel.storage.StorageViewModel
 
 @Composable
 fun StorageSettingsScreen(
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: StorageViewModel = hiltViewModel()
 ) {
-    val selectedUri by viewModel.rootUriFlow
-        .collectAsStateWithLifecycle(initialValue = null)
 
-    val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val uiState = viewModel.uiState.collectAsStateWithLifecycle().value
 
     val snackbarHostState = remember { SnackbarHostState() }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree()
-    ) { uri: Uri? ->
-        uri?.let { viewModel.onFolderSelected(it) }
+    ) { uri ->
+        uri?.let {
+            viewModel.onEvent(StorageEvent.FolderSelected(it))
+        }
     }
 
-    // 🔥 Show snackbar messages
+    // Snackbar (one-shot)
     LaunchedEffect(uiState.message) {
-        uiState.message?.let {
-            snackbarHostState.showSnackbar(it)
+        uiState.message?.let { message ->
+            snackbarHostState.showSnackbar(message)
+            viewModel.onEvent(StorageEvent.ClearMessage)
         }
     }
 
@@ -47,22 +48,30 @@ fun StorageSettingsScreen(
                 .padding(padding)
         ) {
 
-            Text("Storage Settings", style = MaterialTheme.typography.headlineMedium)
+            Text(
+                text = "Storage Settings",
+                style = MaterialTheme.typography.headlineMedium
+            )
 
             Spacer(modifier = Modifier.height(24.dp))
 
-            Text("Selected Folder", style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = "Selected Folder",
+                style = MaterialTheme.typography.titleMedium
+            )
 
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(
-                text = selectedUri?.toString() ?: "No folder selected",
+                text = uiState.selectedUri?.toString() ?: "No folder selected",
                 style = MaterialTheme.typography.bodySmall
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            Button(onClick = { launcher.launch(null) }) {
+            Button(
+                onClick = { launcher.launch(null) }
+            ) {
                 Text("Choose Folder")
             }
 
@@ -72,11 +81,12 @@ fun StorageSettingsScreen(
 
             Spacer(modifier = Modifier.height(16.dp))
 
-            val enabled = selectedUri != null && !uiState.isLoading
+            val enabled = uiState.selectedUri != null && !uiState.isLoading
 
-            // 📤 Export current trip
             Button(
-                onClick = { viewModel.exportCurrentTrip() },
+                onClick = {
+                    viewModel.onEvent(StorageEvent.ExportCurrentTrip)
+                },
                 enabled = enabled,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -85,9 +95,10 @@ fun StorageSettingsScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // 💾 Backup all trips
             Button(
-                onClick = { viewModel.backupAllTrips() },
+                onClick = {
+                    viewModel.onEvent(StorageEvent.BackupAllTrips)
+                },
                 enabled = enabled,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -97,7 +108,9 @@ fun StorageSettingsScreen(
             Spacer(modifier = Modifier.height(16.dp))
 
             if (uiState.isLoading) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }

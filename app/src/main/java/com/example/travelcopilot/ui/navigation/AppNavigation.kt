@@ -5,11 +5,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.*
-import com.example.travelcopilot.ui.screens.MainScreen
+import com.example.travelcopilot.ui.screens.main.MainScreen
 import com.example.travelcopilot.ui.screens.TripScreen
 import com.example.travelcopilot.ui.screens.ChatScreen
-import com.example.travelcopilot.ui.screens.settings.SettingsScreen
-import com.example.travelcopilot.ui.screens.settings.StorageSettingsScreen
+import com.example.travelcopilot.ui.screens.settings.SettingsRoute
+import com.example.travelcopilot.ui.storage.StorageSettingsScreen
 
 @Composable
 fun AppNavigation() {
@@ -25,22 +25,31 @@ fun AppNavigation() {
         NavHost(
             navController = navController,
             startDestination = Screen.Main.route,
-            modifier = Modifier.padding(padding) // ✅ FIX
+            modifier = Modifier.padding(padding)
         ) {
+
             composable("storage_settings") {
                 StorageSettingsScreen()
             }
+
             composable("settings") {
-                SettingsScreen()
+                SettingsRoute()
             }
+
             composable(Screen.Main.route) {
                 MainScreen()
             }
+
             composable(Screen.Trip.route) {
-                TripScreen(onOpenChat = { navController.popBackStack() })
+                TripScreen(
+                    onOpenChat = { navController.popBackStack() }
+                )
             }
+
             composable(Screen.Chat.route) {
-                ChatScreen(onBack = { navController.popBackStack() })
+                ChatScreen(
+                    onBack = { navController.popBackStack() }
+                )
             }
         }
     }

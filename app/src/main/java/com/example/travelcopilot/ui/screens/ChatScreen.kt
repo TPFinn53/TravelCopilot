@@ -8,9 +8,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.example.travelcopilot.data.local.Role
+import com.example.travelcopilot.domain.model.Role
 import com.example.travelcopilot.domain.model.ChatMessage
-import com.example.travelcopilot.viewmodel.ChatViewModel
+import com.example.travelcopilot.viewmodel.chat.ChatViewModel
 
 @Composable
 fun ChatScreen(

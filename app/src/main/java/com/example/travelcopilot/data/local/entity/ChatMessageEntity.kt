@@ -2,7 +2,7 @@ package com.example.travelcopilot.data.local.entity
 
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import com.example.travelcopilot.data.local.Role
+import com.example.travelcopilot.domain.model.Role
 
 @Entity(tableName = "chat_messages")
 data class ChatMessageEntity(

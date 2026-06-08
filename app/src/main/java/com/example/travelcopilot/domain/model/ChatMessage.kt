@@ -1,6 +1,6 @@
 package com.example.travelcopilot.domain.model
 
-import com.example.travelcopilot.data.local.Role
+import com.example.travelcopilot.domain.model.Role
 
 data class ChatMessage(
     val id: Long = 0,
