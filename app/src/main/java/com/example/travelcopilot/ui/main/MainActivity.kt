@@ -6,7 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import dagger.hilt.android.AndroidEntryPoint
 import com.example.travelcopilot.infra.copilot.CopilotService
-import com.example.travelcopilot.ui.navigation.AppNavigation
+import com.example.travelcopilot.ui.navigation.NavigationGraph
 import com.example.travelcopilot.ui.theme.TravelCopilotTheme
 
 @AndroidEntryPoint
@@ -17,7 +17,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             TravelCopilotTheme {
-                AppNavigation()
+                NavigationGraph()
             }
         }
     }
@@ -28,16 +28,6 @@ class MainActivity : ComponentActivity() {
         // 🚀 Start Copilot Service
         val intent = Intent(this, CopilotService::class.java).apply {
             action = CopilotService.ACTION_START
-        }
-        startService(intent)
-    }
-
-    override fun onStop() {
-        super.onStop()
-
-        // 🛑 Stop Copilot Service (optional — depends on design)
-        val intent = Intent(this, CopilotService::class.java).apply {
-            action = CopilotService.ACTION_STOP
         }
         startService(intent)
     }

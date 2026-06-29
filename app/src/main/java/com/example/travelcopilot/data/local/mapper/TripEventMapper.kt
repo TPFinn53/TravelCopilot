@@ -4,247 +4,239 @@ import com.example.travelcopilot.data.local.entity.TripEventEntity
 import com.example.travelcopilot.domain.event.TripEvent
 import com.example.travelcopilot.domain.event.TripEvent.*
 import com.example.travelcopilot.domain.event.TripEventType
-import com.example.travelcopilot.domain.state.TripState
-import com.example.travelcopilot.domain.state.TripStateKey
 
 // ============================================================
 // DOMAIN -> ENTITY
 // ============================================================
 
 fun TripEvent.toEntity(): TripEventEntity {
-
     return when (this) {
-
-        is TripEvent.TripCreated ->
-            TripEventEntity(
-                id = 0,
-                tripId = tripId,
-                type = TripEventType.TRIP_CREATED,
-                timestamp = timestamp
-            )
-
-        is TripEvent.TripStarted ->
-            TripEventEntity(
-                id = 0,
-                tripId = tripId,
-                type = TripEventType.TRIP_STARTED,
-                timestamp = timestamp
-            )
-
-        is TripEvent.TripStopped ->
-            TripEventEntity(
-                id = 0,
-                tripId = tripId,
-                type = TripEventType.TRIP_STOPPED,
-                timestamp = timestamp
-            )
-
-        is TripEvent.TripCompleted ->
-            TripEventEntity(
-                id = 0,
-                tripId = tripId,
-                type = TripEventType.TRIP_COMPLETED,
-                timestamp = timestamp
-            )
-
-        is TripEvent.DrivingDetected ->
-            TripEventEntity(
-                id = 0,
-                tripId = tripId,
-                type = TripEventType.DRIVING_DETECTED,
-                timestamp = timestamp,
+        is NavigationRequested ->
+            baseEntity(this, TripEventType.NAVIGATION_REQUESTED)
+        is TripStopped ->
+            baseEntity(this, TripEventType.TRIP_STOPPED)
+        is TripCreated ->
+            baseEntity(this, TripEventType.TRIP_CREATED)
+        is TripStarted ->
+            baseEntity(this, TripEventType.TRIP_STARTED)
+        is TripPaused ->
+            baseEntity(this, TripEventType.TRIP_PAUSED)
+        is TripResumed ->
+            baseEntity(this, TripEventType.TRIP_RESUMED)
+        is TripCompleted ->
+            baseEntity(this, TripEventType.TRIP_COMPLETED)
+        is DrivingDetected ->
+            baseEntity(this, TripEventType.DRIVING_DETECTED).copy(
                 floatValue = speedMps
             )
-
-        is TripEvent.IdleDetected ->
-            TripEventEntity(
-                id = 0,
-                tripId = tripId,
-                type = TripEventType.IDLE_DETECTED,
-                timestamp = timestamp,
+        is IdleDetected ->
+            baseEntity(this, TripEventType.IDLE_DETECTED).copy(
                 longValue = durationMs
             )
-
-        is TripEvent.Parked ->
-            TripEventEntity(
-                id = 0,
-                tripId = tripId,
-                type = TripEventType.PARKED,
-                timestamp = timestamp
-            )
-
-        is TripEvent.NavigationStarted ->
-            TripEventEntity(
-                id = 0,
-                tripId = tripId,
-                type = TripEventType.NAVIGATION_STARTED,
-                timestamp = timestamp,
+        is ParkedDetected ->
+            baseEntity(this, TripEventType.PARKED_DETECTED)
+        is NavigationStarted ->
+            baseEntity(this, TripEventType.NAVIGATION_STARTED).copy(
                 textValue = destinationName
             )
-
-        is TripEvent.DestinationArrived ->
-            TripEventEntity(
-                id = 0,
-                tripId = tripId,
-                type = TripEventType.DESTINATION_ARRIVED,
-                timestamp = timestamp,
+        is NavigationFailed ->
+            baseEntity(this, TripEventType.NAVIGATION_FAILED).copy(
+                textValue = "$destinationName|$reason"
+            )
+        is DestinationArrived ->
+            baseEntity(this, TripEventType.DESTINATION_ARRIVED).copy(
                 textValue = destinationName
             )
-
-        is TripEvent.UserMessage ->
-            TripEventEntity(
-                id = 0,
-                tripId = tripId,
-                type = TripEventType.USER_MESSAGE,
-                timestamp = timestamp,
+        is UserMessage ->
+            baseEntity(this, TripEventType.USER_MESSAGE).copy(
                 textValue = text
             )
-
-        is TripEvent.AiMessage ->
-            TripEventEntity(
-                id = 0,
-                tripId = tripId,
-                type = TripEventType.AI_MESSAGE,
-                timestamp = timestamp,
+        is AiMessage ->
+            baseEntity(this, TripEventType.AI_MESSAGE).copy(
                 textValue = text
             )
-
-        is TripEvent.Warning ->
-            TripEventEntity(
-                id = 0,
-                tripId = tripId,
-                type = TripEventType.WARNING,
-                timestamp = timestamp,
+        is VoiceNote ->
+            baseEntity(this, TripEventType.VOICE_TRANSCRIPT).copy(
+                textValue = transcript
+            )
+        is Warning ->
+            baseEntity(this, TripEventType.WARNING).copy(
                 textValue = message
             )
 
-        is TripEvent.Error ->
-            TripEventEntity(
-                id = 0,
-                tripId = tripId,
-                type = TripEventType.ERROR,
-                timestamp = timestamp,
+        is Error ->
+            baseEntity(this, TripEventType.ERROR).copy(
                 textValue = message
             )
 
-        is TripEvent.StateTransitionAccepted ->
+        is StateTransitionAccepted ->
             TripEventEntity(
                 id = 0,
                 tripId = tripId,
                 type = TripEventType.STATE_TRANSITION_ACCEPTED,
-                timestamp = timestamp,
-                fromState = from.toKey(),
-                toState = to.toKey(),
-                eventType = eventType
+                timestamp = timestamp
             )
 
-        is TripEvent.StateTransitionRejected ->
+        is StateTransitionRejected ->
             TripEventEntity(
                 id = 0,
                 tripId = tripId,
                 type = TripEventType.STATE_TRANSITION_REJECTED,
                 timestamp = timestamp,
-                fromState = from.toKey(),
-                eventType = eventType,
                 textValue = reason
             )
 
-        is TripEvent.FoodStop,
-        is TripEvent.FuelStop,
-        is TripEvent.RestStop,
-        is TripEvent.ScenicStop,
-        is TripEvent.UserNote,
-        is TripEvent.VoiceNote,
-        is TripEvent.PhotoCaptured,
-        is TripEvent.OffRouteDetected,
-        is TripEvent.TripStopEvent ->
-            throw IllegalStateException("Event not implemented in mapper yet: $this")
+        is FoodStop ->
+            TripEventEntity(
+                id = 0,
+                tripId = tripId,
+                type = TripEventType.FOOD_STOP,
+                timestamp = timestamp,
+                textValue = locationName
+            )
+        is FuelStop ->
+            TripEventEntity(
+                id = 0,
+                tripId = tripId,
+                type = TripEventType.FUEL_STOP,
+                timestamp = timestamp,
+                textValue = locationName
+            )
+        is RestStop ->
+            TripEventEntity(
+                id = 0,
+                tripId = tripId,
+                type = TripEventType.REST_STOP,
+                timestamp = timestamp,
+                textValue = locationName
+            )
+        is ScenicStop ->
+            TripEventEntity(
+                id = 0,
+                tripId = tripId,
+                type = TripEventType.SCENIC_STOP,
+                timestamp = timestamp,
+                textValue = locationName
+            )
+        is UserNote ->
+            baseEntity(this, TripEventType.USER_NOTE).copy(
+                textValue = text
+            )
+        is StopSuggestion ->
+            baseEntity(this, TripEventType.SUGGESTED_STOP).copy(
+                textValue = locationName
+            )
     }
+}
+
+// helper
+private fun baseEntity(
+    event: TripEvent,
+    type: TripEventType
+): TripEventEntity {
+    return TripEventEntity(
+        id = 0,
+        tripId = event.tripId,
+        type = type,
+        timestamp = event.timestamp
+    )
 }
 
 // ============================================================
 // ENTITY -> DOMAIN
 // ============================================================
-fun TripEventEntity.toDomain(): TripEvent {
 
+fun TripEventEntity.toDomain(): TripEvent {
     return when (type) {
 
         TripEventType.TRIP_CREATED ->
-            TripEvent.TripCreated(timestamp, tripId)
+            TripCreated(timestamp, tripId)
 
         TripEventType.TRIP_STARTED ->
-            TripEvent.TripStarted(timestamp, tripId)
+            TripStarted(timestamp, tripId)
 
-        TripEventType.TRIP_STOPPED ->
-            TripEvent.TripStopped(timestamp, tripId)
+        TripEventType.TRIP_PAUSED ->
+            TripPaused(timestamp, tripId)
+
+        TripEventType.TRIP_RESUMED ->
+            TripResumed(timestamp, tripId)
 
         TripEventType.TRIP_COMPLETED ->
-            TripEvent.TripCompleted(timestamp, tripId)
+            TripCompleted(timestamp, tripId)
 
         TripEventType.DRIVING_DETECTED ->
-            TripEvent.DrivingDetected(timestamp, tripId, floatValue ?: 0f)
+            DrivingDetected(timestamp, tripId, floatValue ?: 0f)
 
         TripEventType.IDLE_DETECTED ->
-            TripEvent.IdleDetected(timestamp, tripId, longValue ?: 0L)
+            IdleDetected(timestamp, tripId, longValue ?: 0L)
 
-        TripEventType.PARKED ->
-            TripEvent.Parked(timestamp, tripId)
+        TripEventType.PARKED_DETECTED ->
+            ParkedDetected(timestamp, tripId)
 
         TripEventType.NAVIGATION_STARTED ->
-            TripEvent.NavigationStarted(timestamp, tripId, textValue.orEmpty())
+            NavigationStarted(timestamp, tripId, textValue.orEmpty())
 
-        TripEventType.DESTINATION_ARRIVED ->
-            TripEvent.DestinationArrived(timestamp, tripId, textValue.orEmpty())
-
-        TripEventType.USER_MESSAGE ->
-            TripEvent.UserMessage(timestamp, tripId, textValue.orEmpty())
-
-        TripEventType.AI_MESSAGE ->
-            TripEvent.AiMessage(timestamp, tripId, textValue.orEmpty())
-
-        TripEventType.WARNING ->
-            TripEvent.Warning(timestamp, tripId, textValue.orEmpty())
-
-        TripEventType.ERROR ->
-            TripEvent.Error(timestamp, tripId, textValue.orEmpty())
-
-        TripEventType.STATE_TRANSITION_ACCEPTED ->
-            TripEvent.StateTransitionAccepted(
+        TripEventType.NAVIGATION_FAILED -> {
+            val parts = textValue?.split("|") ?: listOf("", "")
+            NavigationFailed(
                 timestamp,
                 tripId,
-                fromState?.toTripState() ?: TripState.Error,
-                toState?.toTripState() ?: TripState.Error,
-                eventType ?: TripEventType.ERROR
+                parts.getOrElse(0) { "" },
+                parts.getOrElse(1) { "" }
+            )
+        }
+        TripEventType.DESTINATION_ARRIVED ->
+            DestinationArrived(timestamp, tripId, textValue.orEmpty())
+
+        TripEventType.USER_MESSAGE ->
+            UserMessage(timestamp, tripId, textValue.orEmpty())
+
+        TripEventType.AI_MESSAGE ->
+            AiMessage(timestamp, tripId, textValue.orEmpty())
+
+        TripEventType.WARNING ->
+            Warning(timestamp, tripId, textValue.orEmpty())
+
+        TripEventType.ERROR ->
+            Error(timestamp, tripId, textValue.orEmpty())
+
+        TripEventType.STATE_TRANSITION_ACCEPTED ->
+            StateTransitionAccepted(
+                timestamp,
+                tripId,
+                eventType = type
             )
 
         TripEventType.STATE_TRANSITION_REJECTED ->
-            TripEvent.StateTransitionRejected(
+            StateTransitionRejected(
                 timestamp,
                 tripId,
-                fromState?.toTripState() ?: TripState.Error,
-                eventType ?: TripEventType.ERROR,
+                type,
                 reason = textValue.orEmpty()
             )
 
-        TripEventType.FUEL_STOP ->
-            throw IllegalStateException("Not implemented")
+        TripEventType.TRIP_STOPPED ->
+            TripStopped(timestamp, tripId)
 
-        TripEventType.REST_STOP ->
-            throw IllegalStateException("Not implemented")
-
-        TripEventType.SCENIC_STOP ->
-            throw IllegalStateException("Not implemented")
-
+        TripEventType.VOICE_TRANSCRIPT ->
+            VoiceNote(
+                timestamp,
+                tripId,
+                textValue.orEmpty()
+            )
+        TripEventType.NAVIGATION_REQUESTED ->
+            NavigationRequested(timestamp, tripId, textValue.orEmpty())
         TripEventType.FOOD_STOP ->
-            throw IllegalStateException("Not implemented")
-
+            FoodStop(timestamp, tripId, textValue.orEmpty())
+        TripEventType.FUEL_STOP ->
+            FuelStop(timestamp, tripId, textValue.orEmpty())
+        TripEventType.REST_STOP ->
+            RestStop(timestamp, tripId, textValue.orEmpty())
+        TripEventType.SCENIC_STOP ->
+            ScenicStop(timestamp, tripId, textValue.orEmpty())
         TripEventType.USER_NOTE ->
-            throw IllegalStateException("Not implemented")
-
-        TripEventType.VOICE_NOTE ->
-            throw IllegalStateException("Not implemented")
-
-        TripEventType.PHOTO_CAPTURED ->
-            throw IllegalStateException("Not implemented")
+            UserNote(timestamp, tripId, textValue.orEmpty())
+        TripEventType.SUGGESTED_STOP ->
+            StopSuggestion(timestamp, tripId, textValue.orEmpty())
     }
 }

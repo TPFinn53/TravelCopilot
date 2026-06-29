@@ -13,6 +13,8 @@ fun TripEntity.toDomain(): Trip {
         id = id,
         name = name,
         destinationName = destinationName,
+        destinationLatitude = destinationLatitude,
+        destinationLongitude = destinationLongitude,
 
         // FIXED FIELD NAME
         state = stateKey.toTripState(),
@@ -35,6 +37,8 @@ fun Trip.toEntity(): TripEntity {
         id = id,
         name = name,
         destinationName = destinationName,
+        destinationLatitude = destinationLatitude,
+        destinationLongitude = destinationLongitude,
 
         // FIXED FIELD NAME
         stateKey = state.toKey(),

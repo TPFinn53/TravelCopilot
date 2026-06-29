@@ -8,27 +8,6 @@ object TripAnalytics {
         return maxByOrNull { it.timestamp }
     }
 
-    fun countStops(
-        events: List<TripEvent>
-    ): Int {
-
-        return events.count {
-
-            it is TripEvent.FuelStop ||
-                    it is TripEvent.RestStop ||
-                    it is TripEvent.ScenicStop
-        }
-    }
-
-    fun countNotes(
-        events: List<TripEvent>
-    ): Int {
-
-        return events.count {
-            it is TripEvent.UserNote
-        }
-    }
-
     fun findLastAiResponseTime(
         events: List<TripEvent>
     ): Long? {
@@ -60,8 +39,7 @@ object TripAnalytics {
                     }
                 }
 
-                is TripEvent.IdleDetected,
-                is TripEvent.Parked -> {
+                is TripEvent.IdleDetected -> {
 
                     if (driveStartTime != null) {
 

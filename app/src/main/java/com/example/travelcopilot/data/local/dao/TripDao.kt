@@ -15,6 +15,9 @@ interface TripDao {
     @Query("SELECT * FROM trips WHERE isActive = 1 LIMIT 1")
     fun observeActiveTrip(): Flow<TripEntity?>
 
+    @Query("SELECT * FROM trips WHERE id = :tripId")
+    fun observeTripById(tripId: Long): Flow<TripEntity?>
+
     // Simple listing
     @Query("SELECT * FROM trips ORDER BY createdAt DESC")
     fun getAllTrips(): List<TripEntity>
@@ -47,4 +50,7 @@ interface TripDao {
     suspend fun setActive(tripId: Long)
     @Query("SELECT * FROM trips WHERE isActive = 1 LIMIT 1")
     suspend fun getActiveTrip(): TripEntity?
+
+    @Query("SELECT id FROM trips WHERE isActive = 1 LIMIT 1")
+    fun observeActiveTripId(): Flow<Long?>
 }

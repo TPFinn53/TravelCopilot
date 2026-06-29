@@ -14,33 +14,27 @@ data class TripEventEntity(
     val tripId: Long,
 
     /**
-     * Primary event discriminator.
+     * Primary discriminator for event type.
      */
     val type: TripEventType,
-
     val timestamp: Long,
 
-    // =========================================================
-    // Structured transition data
-    // =========================================================
-
-    val fromState: TripStateKey? = null,
-
-    val toState: TripStateKey? = null,
-
+    /**
+     * For rejected transitions we may store the triggering event type
+     * (or any related classification info).
+     */
     val eventType: TripEventType? = null,
 
     // =========================================================
-    // Numeric payloads
+    // Typed payload storage (simple Room-safe approach)
     // =========================================================
 
+    /** Used for speed, distance, sensor values */
     val floatValue: Float? = null,
 
+    /** Used for durations, counters */
     val longValue: Long? = null,
 
-    // =========================================================
-    // Optional text payload
-    // =========================================================
-
+    /** Used for text payloads: messages, notes, destinations */
     val textValue: String? = null
 )

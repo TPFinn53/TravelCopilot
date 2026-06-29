@@ -31,6 +31,8 @@ data class TripEntity(
     // =========================================================
     val name: String,
     val destinationName: String? = null,
+    val destinationLatitude: Double? = null,
+    val destinationLongitude: Double? = null,
 
     // =========================================================
     // Lifecycle timestamps

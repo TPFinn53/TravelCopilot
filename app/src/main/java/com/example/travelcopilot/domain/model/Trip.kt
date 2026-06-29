@@ -6,6 +6,8 @@ data class Trip(
     val id: Long = 0,
     val name: String,
     val destinationName: String? = null,
+    val destinationLatitude: Double? = null,
+    val destinationLongitude: Double? = null,
     val state: TripState = TripState.Idle,
     val createdAt: Long,
     val startedAt: Long? = null,

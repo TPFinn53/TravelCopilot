@@ -160,11 +160,8 @@ class CopilotEngine @Inject constructor() {
                     tripEvent =
                         TripEvent.FuelStop(
                             tripId = tripId,
-
                             timestamp = timestamp,
-
-                            locationName =
-                                context.location.placeName
+                            locationName = context.location.placeName
                         )
                 )
             }
@@ -180,11 +177,8 @@ class CopilotEngine @Inject constructor() {
                     tripEvent =
                         TripEvent.RestStop(
                             tripId = tripId,
-
                             timestamp = timestamp,
-
-                            locationName =
-                                context.location.placeName
+                            locationName = context.location.placeName
                         )
                 )
             }

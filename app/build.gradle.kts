@@ -18,10 +18,18 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+        buildConfigField(
+            "String",
+            "GOOGLE_MAPS_API_KEY",
+            "\"${project.findProperty("GOOGLE_MAPS_API_KEY")}\""
+        )
     }
 
     buildFeatures {
+        buildConfig = true
         compose = true
+
     }
 
     composeOptions {
@@ -63,6 +71,12 @@ dependencies {
 
     // 🔹 Navigation
     implementation("androidx.navigation:navigation-compose:2.9.0")
+
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
+
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("com.squareup.okhttp3:logging-interceptor:4.12.0")
 
     // 🔹 Lifecycle / ViewModel
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.9.4")
