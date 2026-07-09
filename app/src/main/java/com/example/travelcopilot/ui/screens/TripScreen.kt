@@ -1,31 +1,23 @@
 package com.example.travelcopilot.ui.screens
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
-import com.example.travelcopilot.domain.state.TripState
 import com.example.travelcopilot.domain.model.Trip
 import com.example.travelcopilot.viewmodel.trip.TripViewModel
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import com.example.travelcopilot.domain.state.TripState
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -36,6 +28,9 @@ fun TripScreen(
 ) {
 
     val trips by viewModel.trips.collectAsState()
+
+    val activeTripId by viewModel.activeTripId.collectAsState()
+
 
     Scaffold(
         modifier = modifier,
@@ -50,15 +45,19 @@ fun TripScreen(
 
         if (trips.isEmpty()) {
 
-            EmptyTripContent(padding)
+            EmptyTripContent(
+                padding
+            )
 
         } else {
 
             TripListContent(
                 trips = trips,
+                activeTripId = activeTripId,
                 padding = padding,
 
-                onStartTrip = {
+                onStartTrip = { tripId ->
+                    viewModel.attachTrip(tripId)
                     viewModel.startTrip()
                 },
 
@@ -80,39 +79,14 @@ fun TripScreen(
     }
 }
 
-@Composable
-private fun EmptyTripContent(
-    padding: PaddingValues
-) {
-
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(padding)
-            .padding(24.dp),
-
-        verticalArrangement = Arrangement.Center
-    ) {
-
-        Text(
-            text = "No trips yet",
-            style = MaterialTheme.typography.headlineSmall
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
-        Text(
-            text = "Create a trip to begin your journey."
-        )
-    }
-}
 
 @Composable
 private fun TripListContent(
     trips: List<Trip>,
+    activeTripId: Long?,
     padding: PaddingValues,
 
-    onStartTrip: () -> Unit,
+    onStartTrip: (Long) -> Unit,
     onPauseTrip: () -> Unit,
     onResumeTrip: () -> Unit,
     onCompleteTrip: () -> Unit,
@@ -133,8 +107,12 @@ private fun TripListContent(
 
             TripItem(
                 trip = trip,
+                isActiveTrip = trip.id == activeTripId,
 
-                onStartTrip = onStartTrip,
+                onStartTrip = {
+                    onStartTrip(trip.id)
+                },
+
                 onPauseTrip = onPauseTrip,
                 onResumeTrip = onResumeTrip,
                 onCompleteTrip = onCompleteTrip,
@@ -146,10 +124,36 @@ private fun TripListContent(
         }
     }
 }
-
 @Composable
-fun TripItem(
+private fun EmptyTripContent(
+    padding: PaddingValues
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(padding)
+            .padding(24.dp),
+        verticalArrangement = Arrangement.Center
+    ) {
+
+        Text(
+            text = "No trips yet",
+            style = MaterialTheme.typography.headlineSmall
+        )
+
+        Spacer(
+            modifier = Modifier.height(8.dp)
+        )
+
+        Text(
+            text = "Create a trip to begin your journey."
+        )
+    }
+}
+@Composable
+private fun TripItem(
     trip: Trip,
+    isActiveTrip: Boolean,
 
     onStartTrip: () -> Unit,
     onPauseTrip: () -> Unit,
@@ -174,27 +178,43 @@ fun TripItem(
                 style = MaterialTheme.typography.titleLarge
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(
+                modifier = Modifier.height(6.dp)
+            )
 
             Text(
-                text = "Destination: ${trip.destinationName ?: "Unknown"}"
+                text = "Destination: ${
+                    trip.destination?.name ?: "Unknown"
+                }"
             )
 
             Text(
                 text = "State: ${trip.state::class.simpleName}"
             )
 
+            if (isActiveTrip) {
+                Text(
+                    text = "ACTIVE TRIP",
+                    style = MaterialTheme.typography.labelLarge
+                )
+            }
+
             Text(
-                text = "Distance: ${trip.totalDistanceMeters / 1000.0} km"
+                text = "Distance: %.2f km"
+                    .format(
+                        trip.totalDistanceMeters / 1000.0
+                    )
             )
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(
+                modifier = Modifier.height(16.dp)
+            )
 
             when (trip.state) {
 
-                // =====================================================
-                // READY
-                // =====================================================
+                // =================================================
+                // IDLE
+                // =================================================
 
                 is TripState.Idle -> {
 
@@ -205,26 +225,31 @@ fun TripItem(
                     }
                 }
 
-                // =====================================================
-                // TRANSITIONAL
-                // =====================================================
+
+                // =================================================
+                // TRANSITION STATES
+                // =================================================
 
                 is TripState.Starting,
                 is TripState.Pausing,
                 is TripState.Resuming,
                 is TripState.Stopping -> {
 
-                    Text("Updating trip status...")
+                    Text(
+                        text = "Updating trip status..."
+                    )
                 }
 
-                // =====================================================
+
+                // =================================================
                 // ACTIVE
-                // =====================================================
+                // =================================================
 
                 is TripState.Active -> {
 
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement =
+                            Arrangement.spacedBy(8.dp)
                     ) {
 
                         Button(
@@ -241,14 +266,16 @@ fun TripItem(
                     }
                 }
 
-                // =====================================================
+
+                // =================================================
                 // PAUSED
-                // =====================================================
+                // =================================================
 
                 is TripState.Paused -> {
 
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement =
+                            Arrangement.spacedBy(8.dp)
                     ) {
 
                         Button(
@@ -271,17 +298,21 @@ fun TripItem(
                     }
                 }
 
-                // =====================================================
+
+                // =================================================
                 // COMPLETED
-                // =====================================================
+                // =================================================
 
                 is TripState.Completed -> {
 
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement =
+                            Arrangement.spacedBy(8.dp)
                     ) {
 
-                        Text("Trip completed")
+                        Text(
+                            text = "Trip completed"
+                        )
 
                         Button(
                             onClick = onOpenChat
@@ -291,17 +322,22 @@ fun TripItem(
                     }
                 }
 
-                // =====================================================
+
+                // =================================================
                 // ERROR
-                // =====================================================
+                // =================================================
 
                 is TripState.Error -> {
 
                     Column(
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement =
+                            Arrangement.spacedBy(8.dp)
                     ) {
 
-                        Text("Something went wrong")
+                        Text(
+                            text = "Something went wrong",
+                            color = MaterialTheme.colorScheme.error
+                        )
 
                         Button(
                             onClick = onStartTrip

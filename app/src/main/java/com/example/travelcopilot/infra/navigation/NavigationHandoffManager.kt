@@ -23,7 +23,6 @@ class NavigationHandoffManager(
     fun navigateToLatLng(
         latitude: Double,
         longitude: Double,
-        label: String? = null,
         preferGoogleMaps: Boolean = true
     ): Boolean {
 

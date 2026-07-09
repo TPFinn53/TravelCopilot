@@ -126,6 +126,10 @@ fun TripEvent.toEntity(): TripEventEntity {
             baseEntity(this, TripEventType.SUGGESTED_STOP).copy(
                 textValue = locationName
             )
+
+        is WaypointArrived -> TODO()
+        is WaypointLeft -> TODO()
+        is WaypointSkipped -> TODO()
     }
 }
 
@@ -238,5 +242,10 @@ fun TripEventEntity.toDomain(): TripEvent {
             UserNote(timestamp, tripId, textValue.orEmpty())
         TripEventType.SUGGESTED_STOP ->
             StopSuggestion(timestamp, tripId, textValue.orEmpty())
+
+        TripEventType.WAYPOINT_ARRIVED -> TODO()
+        TripEventType.WAYPOINT_LEFT -> TODO()
+        TripEventType.WAYPOINT_SKIPPED -> TODO()
+        TripEventType.NAVIGATION_REPLANED -> TODO()
     }
 }

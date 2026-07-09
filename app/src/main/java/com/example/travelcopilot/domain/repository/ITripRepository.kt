@@ -1,7 +1,9 @@
 package com.example.travelcopilot.domain.repository
 
 import com.example.travelcopilot.domain.model.Trip
+import com.example.travelcopilot.domain.model.Waypoint
 import kotlinx.coroutines.flow.Flow
+
 interface ITripRepository {
 
     suspend fun createTrip(trip: Trip): Long
@@ -16,7 +18,27 @@ interface ITripRepository {
 
     suspend fun deleteTrip(tripId: Long)
 
-    fun observeActiveTripId(): Flow<Long?>
+
+    // =========================================================
+    // OBSERVATION
+    // =========================================================
+
+    fun observeTrips(): Flow<List<Trip>>
 
     fun observeActiveTrip(): Flow<Trip?>
+
+    fun observeActiveTripId(): Flow<Long?>
+
+
+    // =========================================================
+    // WAYPOINTS
+    // =========================================================
+
+    suspend fun updateWaypoint(
+        waypoint: Waypoint
+    )
+
+    suspend fun updateWaypoints(
+        waypoints: List<Waypoint>
+    )
 }

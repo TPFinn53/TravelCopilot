@@ -3,8 +3,9 @@ package com.example.travelcopilot.infra.session
 import android.util.Log
 import com.example.travelcopilot.core.state.TripStateMachine
 import com.example.travelcopilot.core.state.TripStateMachineFactory
+import com.example.travelcopilot.core.trip.pipeline.TripEventPipeline
+import com.example.travelcopilot.core.trip.tracking.WaypointEvent
 import com.example.travelcopilot.domain.event.TripEventType
-import com.example.travelcopilot.domain.navigation.INavigationCoordinator
 import com.example.travelcopilot.domain.repository.ITripRepository
 import com.example.travelcopilot.infra.location.TripLocationRecorder
 import kotlinx.coroutines.*
@@ -17,7 +18,7 @@ class TripSessionController @Inject constructor(
     private val tripRepository: ITripRepository,
     private val stateMachineFactory: TripStateMachineFactory,
     private val tripLocationRecorder: TripLocationRecorder,
-    private val navigationCoordinator: INavigationCoordinator
+    private val tripEventPipeline: TripEventPipeline
 ) {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -26,6 +27,7 @@ class TripSessionController @Inject constructor(
     private var stateMachine: TripStateMachine? = null
 
     private var sessionJob: Job? = null
+    private var trackingJob: Job? = null
 
     // =========================================================
     // SESSION BINDING
@@ -40,7 +42,6 @@ class TripSessionController @Inject constructor(
 
                     when {
                         trip == null -> stopSession()
-
                         activeTripId != trip.id -> startSession(trip.id)
                     }
                 }
@@ -62,6 +63,8 @@ class TripSessionController @Inject constructor(
 
         tripLocationRecorder.startRecording(tripId)
 
+        startPipeline()
+
         dispatch(TripEventType.TRIP_STARTED)
 
         Log.d("TripSession", "Started session: $tripId")
@@ -71,12 +74,14 @@ class TripSessionController @Inject constructor(
 
         if (activeTripId == null && stateMachine == null) return
 
+        trackingJob?.cancel()
+        trackingJob = null
+
         tripLocationRecorder.stopRecording()
 
         scope.launch {
             dispatch(TripEventType.TRIP_STOPPED)
         }
-
 
         activeTripId = null
         stateMachine = null
@@ -85,7 +90,61 @@ class TripSessionController @Inject constructor(
     }
 
     // =========================================================
-    // NAVIGATION (SIDE EFFECT ONLY)
+    // SINGLE PIPELINE CONSUMER (FIXED)
+    // =========================================================
+
+    private fun startPipeline() {
+
+        trackingJob?.cancel()
+
+        trackingJob = scope.launch {
+
+            tripLocationRecorder.locationStream.collectLatest { location ->
+
+                val events = tripEventPipeline.process(location)
+
+                handlePipelineEvents(events)
+            }
+        }
+    }
+
+    // =========================================================
+    // EVENT DISPATCHER (NEW CORE PIECE)
+    // =========================================================
+
+    private suspend fun handlePipelineEvents(events: List<Any>) {
+
+        for (event in events) {
+            when (event) {
+
+                is WaypointEvent ->
+                    handleWaypointEvent(event)
+
+                is TripEventType ->
+                    dispatch(event)
+            }
+        }
+    }
+
+    // =========================================================
+    // WAYPOINT EVENTS
+    // =========================================================
+
+    private suspend fun handleWaypointEvent(event: WaypointEvent) {
+        when (event) {
+            is WaypointEvent.Arrived ->
+                dispatch(TripEventType.WAYPOINT_ARRIVED)
+
+            is WaypointEvent.Left ->
+                dispatch(TripEventType.WAYPOINT_LEFT)
+
+            is WaypointEvent.Skipped ->
+                dispatch(TripEventType.WAYPOINT_SKIPPED)
+        }
+    }
+
+    // =========================================================
+    // NAVIGATION (USER ONLY)
     // =========================================================
 
     fun startNavigation(lat: Double, lon: Double, label: String?) {
@@ -93,7 +152,6 @@ class TripSessionController @Inject constructor(
             dispatch(TripEventType.NAVIGATION_REQUESTED)
 
             try {
-                navigationCoordinator.navigateTo(lat, lon, label)
                 dispatch(TripEventType.NAVIGATION_STARTED)
             } catch (e: Exception) {
                 dispatch(TripEventType.NAVIGATION_FAILED)
@@ -102,11 +160,12 @@ class TripSessionController @Inject constructor(
     }
 
     // =========================================================
-    // USER ACTIONS → STATE MACHINE EVENTS
+    // USER ACTIONS
     // =========================================================
 
     fun pauseTrip() {
         scope.launch {
+            trackingJob?.cancel()
             tripLocationRecorder.stopRecording()
             dispatch(TripEventType.TRIP_PAUSED)
         }
@@ -114,7 +173,10 @@ class TripSessionController @Inject constructor(
 
     fun resumeTrip() {
         scope.launch {
-            activeTripId?.let { tripLocationRecorder.startRecording(it) }
+            activeTripId?.let {
+                tripLocationRecorder.startRecording(it)
+                startPipeline()
+            }
             dispatch(TripEventType.TRIP_RESUMED)
         }
     }
@@ -132,7 +194,7 @@ class TripSessionController @Inject constructor(
     }
 
     // =========================================================
-    // INTERNAL DISPATCH
+    // STATE MACHINE
     // =========================================================
 
     private suspend fun dispatch(event: TripEventType) {
@@ -144,6 +206,5 @@ class TripSessionController @Inject constructor(
     // =========================================================
 
     fun activeTripId(): Long? = activeTripId
-
     fun isSessionActive(): Boolean = activeTripId != null
 }

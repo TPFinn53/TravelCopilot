@@ -129,6 +129,33 @@ object TripEventFactory {
                 UserNote(timestamp, tripId, metadata["usernote"] as String)
             TripEventType.SUGGESTED_STOP ->
                 StopSuggestion(timestamp, tripId, metadata["location"] as String)
+
+            TripEventType.WAYPOINT_ARRIVED ->
+                WaypointArrived(
+                    timestamp = timestamp,
+                    tripId = tripId,
+                    waypointId = metadata["waypointId"] as? Long ?: -1L,
+                    waypointName = metadata["waypointName"] as? String
+                )
+
+            TripEventType.WAYPOINT_LEFT ->
+                WaypointLeft(
+                    timestamp = timestamp,
+                    tripId = tripId,
+                    waypointId = metadata["waypointId"] as? Long ?: -1L,
+                    waypointName = metadata["waypointName"] as? String
+                )
+
+            TripEventType.WAYPOINT_SKIPPED ->
+                WaypointSkipped(
+                    timestamp = timestamp,
+                    tripId = tripId,
+                    waypointId = metadata["waypointId"] as? Long ?: -1L,
+                    waypointName = metadata["waypointName"] as? String,
+                    reason = metadata["reason"] as? String
+                )
+
+            TripEventType.NAVIGATION_REPLANED -> TODO()
         }
     }
 }

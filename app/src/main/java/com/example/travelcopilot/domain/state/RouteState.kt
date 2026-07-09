@@ -1,5 +1,4 @@
 package com.example.travelcopilot.domain.state
-
 import com.example.travelcopilot.domain.route.Route
 
 data class RouteState(

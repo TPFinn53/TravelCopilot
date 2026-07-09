@@ -10,10 +10,6 @@ import com.example.travelcopilot.ui.screens.TripMapScreen
 import com.example.travelcopilot.ui.screens.home.HomeRoute
 import com.example.travelcopilot.viewmodel.map.TripMapViewModel
 
-object Routes {
-    const val HOME = "home"
-    const val TRIP_MAP = "trip_map"
-}
 
 @Composable
 fun NavigationGraph() {

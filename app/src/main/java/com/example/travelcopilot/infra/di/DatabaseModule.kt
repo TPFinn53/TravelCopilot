@@ -8,8 +8,8 @@ import com.example.travelcopilot.data.local.dao.TripDao
 import com.example.travelcopilot.data.local.dao.TripEventDao
 import com.example.travelcopilot.data.local.dao.TripLocationDao
 import com.example.travelcopilot.data.local.dao.TripSnapshotDao
-import com.example.travelcopilot.data.local.dao.TripWaypointDao
 import com.example.travelcopilot.data.local.dao.WaypointCatalogDao
+import com.example.travelcopilot.data.local.dao.WaypointDao
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -85,26 +85,31 @@ object DatabaseModule {
         database.tripSnapshotDao()
 
     // =========================================================
-    // WAYPOINT DAO
+    // LOCATION DAO
     // =========================================================
-
-    @Provides
-    @Singleton
-    fun provideWaypointDao(
-        database: AppDatabase
-    ): TripWaypointDao =
-        database.waypointDao()
-
     @Provides
     fun provideTripLocationDao(
         db: AppDatabase
     ): TripLocationDao =
         db.tripLocationDao()
 
+    // =========================================================
+    // CATALOG WAYPOINT DAO
+    // =========================================================
     @Provides
     @Singleton
     fun provideWaypointCatalogDao(
         database: AppDatabase
     ): WaypointCatalogDao =
         database.waypointCatalogDao()
+
+    // =========================================================
+    // WAYPOINT DAO
+    // =========================================================
+    @Provides
+    @Singleton
+    fun provideWaypointDao(
+        database: AppDatabase
+    ): WaypointDao =
+        database.waypointDao()
 }

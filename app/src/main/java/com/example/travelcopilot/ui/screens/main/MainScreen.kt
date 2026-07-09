@@ -13,9 +13,7 @@ import com.example.travelcopilot.ui.navigation.NavigationGraph
 import com.example.travelcopilot.viewmodel.main.MainViewModel
 
 @Composable
-fun MainScreen(
-    mainViewModel: MainViewModel = hiltViewModel()
-) {
+fun MainScreen() {
 
     val context = LocalContext.current
 

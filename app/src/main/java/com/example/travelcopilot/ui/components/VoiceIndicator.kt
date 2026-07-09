@@ -1,7 +1,6 @@
 package com.example.travelcopilot.ui.components
 
 import androidx.compose.animation.core.*
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -18,7 +17,6 @@ import kotlin.random.Random
 @Composable
 fun VoiceIndicator(
     state: VoiceState,
-    amplitude: Float,
     modifier: Modifier = Modifier
 ) {
 

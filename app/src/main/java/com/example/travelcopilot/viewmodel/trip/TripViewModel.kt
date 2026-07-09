@@ -5,8 +5,8 @@ import androidx.lifecycle.viewModelScope
 import com.example.travelcopilot.core.state.TripStateMachine
 import com.example.travelcopilot.core.state.TripStateMachineFactory
 import com.example.travelcopilot.domain.event.TripEventType
-import com.example.travelcopilot.data.repository.TripRepository
 import com.example.travelcopilot.domain.model.Trip
+import com.example.travelcopilot.domain.repository.ITripRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
@@ -15,70 +15,144 @@ import javax.inject.Inject
 @HiltViewModel
 class TripViewModel @Inject constructor(
     private val tripStateMachineFactory: TripStateMachineFactory,
-    private val tripRepository: TripRepository
+    private val tripRepository: ITripRepository
 ) : ViewModel() {
 
-    // Runtime-created state machine (per trip session)
+
     private var tripStateMachine: TripStateMachine? = null
+    private var activeTripIdInternal: Long? = null
 
     /**
-     * All trips
+     * All trips.
+     *
+     * Room remains source of truth.
      */
     val trips: StateFlow<List<Trip>> =
-        tripRepository.observeTrips()
+        tripRepository
+            .observeTrips()
             .stateIn(
                 scope = viewModelScope,
                 started = SharingStarted.WhileSubscribed(5_000),
                 initialValue = emptyList()
             )
 
+
     /**
-     * Single trip (clean version)
+     * Currently active trip.
+     *
+     * Only one active trip is allowed.
      */
-    fun observeTrip(tripId: Long): Flow<Trip?> =
+    val activeTripId: StateFlow<Long?> =
+        tripRepository
+            .observeActiveTripId()
+            .stateIn(
+                scope = viewModelScope,
+                started = SharingStarted.WhileSubscribed(5_000),
+                initialValue = null
+            )
+
+
+    /**
+     * Single trip observation.
+     */
+    fun observeTrip(
+        tripId: Long
+    ): Flow<Trip?> =
         trips.map { list ->
-            list.firstOrNull { it.id == tripId }
+            list.firstOrNull {
+                it.id == tripId
+            }
         }
 
-    // ---------------------------------------------------------
-    // INIT (if this ViewModel drives a session)
-    // ---------------------------------------------------------
-    fun attachTrip(tripId: Long) {
-        tripStateMachine = tripStateMachineFactory.create(tripId)
+
+    // =========================================================
+    // STATE MACHINE BINDING
+    // =========================================================
+
+    fun attachTrip(
+        tripId: Long
+    ) {
+
+        if (activeTripIdInternal == tripId &&
+            tripStateMachine != null
+        ) {
+            return
+        }
+
+
+        activeTripIdInternal = tripId
+
+        tripStateMachine =
+            tripStateMachineFactory.create(
+                tripId
+            )
     }
 
-    // ---------------------------------------------------------
-    // LIFECYCLE ACTIONS
-    // ---------------------------------------------------------
+
+
+    // =========================================================
+    // ACTIONS
+    // =========================================================
+
     fun startTrip() {
-        val machine = tripStateMachine ?: return
+
+        val tripId =
+            activeTripIdInternal
+                ?: return
+
+        attachTrip(tripId)
 
         viewModelScope.launch {
-            machine.dispatch(TripEventType.TRIP_STARTED)
+
+            tripStateMachine
+                ?.dispatch(
+                    TripEventType.TRIP_STARTED
+                )
         }
     }
+
+
 
     fun pauseTrip() {
-        val machine = tripStateMachine ?: return
 
         viewModelScope.launch {
-            machine.dispatch(TripEventType.IDLE_DETECTED)
+
+            tripStateMachine
+                ?.dispatch(
+                    TripEventType.TRIP_PAUSED
+                )
         }
     }
+
+
 
     fun resumeTrip() {
-        val machine = tripStateMachine ?: return
 
         viewModelScope.launch {
-            machine.dispatch(TripEventType.TRIP_STARTED)
+
+            tripStateMachine
+                ?.dispatch(
+                    TripEventType.TRIP_RESUMED
+                )
         }
     }
 
+
+
     fun completeTrip() {
-        val machine = tripStateMachine ?: return
 
         viewModelScope.launch {
-            machine.dispatch(TripEventType.TRIP_COMPLETED)
+
+            tripStateMachine
+                ?.dispatch(
+                    TripEventType.TRIP_COMPLETED
+                )
         }
+    }
+
+
+    override fun onCleared() {
+        tripStateMachine = null
+        super.onCleared()
     }
 }

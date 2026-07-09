@@ -2,9 +2,8 @@ package com.example.travelcopilot.viewmodel.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.travelcopilot.core.state.TripStateMachine
-import com.example.travelcopilot.core.state.TripStateMachineFactory
-import com.example.travelcopilot.domain.event.TripEventType
+import com.example.travelcopilot.domain.repository.ITripRepository
+import com.example.travelcopilot.infra.session.TripSessionController
 import com.example.travelcopilot.domain.state.TripState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
@@ -13,109 +12,100 @@ import javax.inject.Inject
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    private val tripStateMachineFactory: TripStateMachineFactory
+    private val tripRepository: ITripRepository,
+    private val tripSessionController: TripSessionController
 ) : ViewModel() {
 
-    // Runtime-created state machine
-    private var tripStateMachine: TripStateMachine? = null
+    // ---------------------------------------------------------
+    // Navigation
+    // ---------------------------------------------------------
 
-    // Bridge state machine → ViewModel state
-    private val tripStateFlow = MutableStateFlow<TripState>(TripState.Idle)
-
-    /**
-     * Exposed state
-     */
-    val tripState: StateFlow<TripState> =
-        tripStateFlow.asStateFlow()
-
-    /**
-     * Navigation events (UI side effects only)
-     */
     private val _navigation = MutableSharedFlow<HomeNavigation>()
-    val navigation: SharedFlow<HomeNavigation> = _navigation.asSharedFlow()
+    val navigation: SharedFlow<HomeNavigation> =
+        _navigation.asSharedFlow()
 
-    /**
-     * UI state mapping
-     */
+    // ---------------------------------------------------------
+    // Active Trip
+    // ---------------------------------------------------------
+
+    private val activeTrip =
+        tripRepository.observeActiveTrip()
+
+    // ---------------------------------------------------------
+    // UI State
+    // ---------------------------------------------------------
+
     val uiState: StateFlow<HomeUiState> =
-        tripState.map { state ->
-            HomeUiState(
-                statusText = when (state) {
-                    is TripState.Idle -> "Ready"
-                    is TripState.Starting -> "Starting trip..."
-                    is TripState.Active -> "Driving..."
-                    is TripState.Pausing -> "Pausing..."
-                    is TripState.Paused -> "Paused"
-                    is TripState.Resuming -> "Resuming..."
-                    is TripState.Stopping -> "Stopping..."
-                    is TripState.Completed -> "Trip completed"
-                    is TripState.Error -> "Error state"
-                },
-                isTracking = state is TripState.Active,
-                isVoiceActive = state is TripState.Active,
-                isPaused = state is TripState.Paused
-            )
-        }.stateIn(
-            scope = viewModelScope,
-            started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = HomeUiState()
-        )
+        activeTrip
+            .map { trip ->
 
-    // =========================================================
-    // INIT
-    // =========================================================
-    fun attachTrip(tripId: Long) {
-        tripStateMachine = tripStateMachineFactory.create(tripId)
+                val state = trip?.state ?: TripState.Idle
 
-        viewModelScope.launch {
-            tripStateMachine?.state?.collect { state ->
-                tripStateFlow.value = state
+                HomeUiState(
+                    statusText = when (state) {
+                        is TripState.Idle -> "Ready"
+                        is TripState.Starting -> "Starting trip..."
+                        is TripState.Active -> "Driving..."
+                        is TripState.Pausing -> "Pausing..."
+                        is TripState.Paused -> "Paused"
+                        is TripState.Resuming -> "Resuming..."
+                        is TripState.Stopping -> "Stopping..."
+                        is TripState.Completed -> "Trip completed"
+                        is TripState.Error -> "Error"
+                    },
+
+                    isTracking = state is TripState.Active,
+                    isVoiceActive = state is TripState.Active,
+                    isPaused = state is TripState.Paused
+                )
             }
-        }
-    }
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5_000),
+                HomeUiState()
+            )
 
-    // =========================================================
-    // EVENTS
-    // =========================================================
+    // ---------------------------------------------------------
+    // UI Events
+    // ---------------------------------------------------------
+
     fun onEvent(event: HomeEvent) {
-        val machine = tripStateMachine ?: return
 
         when (event) {
 
-            is HomeEvent.StartTrip -> {
+            HomeEvent.StartTrip ->
                 viewModelScope.launch {
-                    machine.dispatch(TripEventType.TRIP_STARTED)
+                    // Start logic belongs wherever trips are created/started.
                 }
+
+            HomeEvent.PauseTrip ->
+                tripSessionController.pauseTrip()
+
+            HomeEvent.ResumeTrip ->
+                tripSessionController.resumeTrip()
+
+            HomeEvent.CompleteTrip ->
+                tripSessionController.stopTrip()
+
+            is HomeEvent.CreateTrip -> {
+                // TODO
             }
 
-            is HomeEvent.PauseTrip -> {
-                viewModelScope.launch {
-                    machine.dispatch(TripEventType.IDLE_DETECTED)
-                }
+            HomeEvent.ToggleFollowMode -> {
+                // TODO
             }
 
-            is HomeEvent.ResumeTrip -> {
-                viewModelScope.launch {
-                    machine.dispatch(TripEventType.TRIP_STARTED)
-                }
+            is HomeEvent.AddWaypoint -> {
+                // TODO
             }
 
-            is HomeEvent.CompleteTrip -> {
-                viewModelScope.launch {
-                    machine.dispatch(TripEventType.TRIP_COMPLETED)
-                }
+            is HomeEvent.RemoveWaypoint -> {
+                // TODO
             }
-
-            is HomeEvent.CreateTrip -> Unit
-            is HomeEvent.ToggleFollowMode -> Unit
-            is HomeEvent.AddWaypoint -> Unit
-            is HomeEvent.RemoveWaypoint -> Unit
         }
     }
 }
-/**
- * UI-only model
- */
+
 data class HomeUiState(
     val statusText: String = "",
     val isTracking: Boolean = false,

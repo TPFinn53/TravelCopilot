@@ -107,7 +107,7 @@ Interfaces:
 - ITripRepository
 - ITripEventRepository
 - ITripSnapshotRepository
-- ITripWaypointRepository
+- IWaypointRepository
 - IWaypointCatalogRepository
 
 Implementations:
@@ -118,7 +118,7 @@ Implementations:
 - TripRepository
 - TripEventRepository
 - TripSnapshotRepository
-- TripWaypointRepository
+- WaypointRepository
 - WaypointCatalogRepository
 - SettingsRepository
 

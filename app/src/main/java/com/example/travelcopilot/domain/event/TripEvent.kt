@@ -173,4 +173,26 @@ sealed class TripEvent {
         val eventType: TripEventType,
         val reason: String
     ) : TripEvent()
+
+    data class WaypointArrived(
+        override val timestamp: Long,
+        override val tripId: Long,
+        val waypointId: Long,
+        val waypointName: String?
+    ) : TripEvent()
+
+    data class WaypointLeft(
+        override val timestamp: Long,
+        override val tripId: Long,
+        val waypointId: Long,
+        val waypointName: String?
+    ) : TripEvent()
+
+    data class WaypointSkipped(
+        override val timestamp: Long,
+        override val tripId: Long,
+        val waypointId: Long,
+        val waypointName: String?,
+        val reason: String? = null
+    ) : TripEvent()
 }

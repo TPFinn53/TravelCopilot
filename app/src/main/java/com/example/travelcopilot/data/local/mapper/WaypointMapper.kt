@@ -1,46 +1,41 @@
 package com.example.travelcopilot.data.local.mapper
 
-import com.example.travelcopilot.data.local.entity.TripWaypointEntity
-import com.example.travelcopilot.domain.model.TripWaypoint
+import com.example.travelcopilot.data.local.entity.WaypointEntity
+import com.example.travelcopilot.domain.model.Waypoint
+import com.example.travelcopilot.domain.model.WaypointCategory
 
-fun TripWaypointEntity.toDomain(): TripWaypoint {
-    return TripWaypoint(
+
+fun WaypointEntity.toDomain(): Waypoint {
+
+    return Waypoint(
         id = id,
         tripId = tripId,
-
-        catalogId = catalogId,
+        query = query,
+        name = name,
+        latitude = latitude,
+        longitude = longitude,
+        placeId = placeId,
+        category = category?.let {
+            WaypointCategory.valueOf(it)
+        },
         orderIndex = orderIndex,
-
-        customName = name,
-        customLat = lat,
-        customLng = lng,
-
-        notes = notes,
-        isPinned = isPinned,
-
-        createdAt = createdAt,
-        updatedAt = updatedAt
+        isPinned = isPinned
     )
 }
 
-fun TripWaypoint.toEntity(): TripWaypointEntity {
-    return TripWaypointEntity(
+
+fun Waypoint.toEntity(): WaypointEntity {
+
+    return WaypointEntity(
         id = id,
         tripId = tripId,
-
-        catalogId = catalogId,
+        query = query,
+        name = name,
+        latitude = latitude,
+        longitude = longitude,
+        placeId = placeId,
+        category = category?.name,
         orderIndex = orderIndex,
-
-        name = customName ?: "",
-        lat = customLat ?: 0.0,
-        lng = customLng ?: 0.0,
-
-        category = "USER", // or resolve from catalog if needed
-
-        notes = notes,
-        isPinned = isPinned,
-
-        createdAt = createdAt,
-        updatedAt = updatedAt
+        isPinned = isPinned
     )
 }

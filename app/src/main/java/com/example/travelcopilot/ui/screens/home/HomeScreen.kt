@@ -1,11 +1,17 @@
 package com.example.travelcopilot.ui.screens.home
 
-import androidx.compose.foundation.layout.*
-import androidx.compose.material3.*
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import com.example.travelcopilot.ui.navigation.NavigationAction
 import com.example.travelcopilot.viewmodel.home.HomeEvent
 import com.example.travelcopilot.viewmodel.home.HomeUiState
 
@@ -22,7 +28,7 @@ fun HomeScreen(
     ) {
 
         // =========================================================
-        // STATUS HEADER
+        // STATUS
         // =========================================================
 
         Text(
@@ -30,7 +36,7 @@ fun HomeScreen(
             style = MaterialTheme.typography.titleMedium
         )
 
-        Spacer(Modifier.height(16.dp))
+        Spacer(modifier = Modifier.height(16.dp))
 
         Text(
             text = when {
@@ -41,36 +47,40 @@ fun HomeScreen(
             }
         )
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
         // =========================================================
-        // TRIP ACTIONS
+        // ACTIONS
         // =========================================================
 
         PrimaryButton(
-            text = "Pause Trip",
-            onClick = {
-                // placeholder: will later become domain event
-            }
-        )
+            text = "Start Trip"
+        ) {
+            onEvent(HomeEvent.StartTrip)
+        }
 
         PrimaryButton(
-            text = "Resume Trip",
-            onClick = {
-                // placeholder
-            }
-        )
+            text = "Pause Trip"
+        ) {
+            onEvent(HomeEvent.PauseTrip)
+        }
 
         PrimaryButton(
-            text = "Complete Trip",
-            onClick = {
-                // placeholder
-            }
-        )
+            text = "Resume Trip"
+        ) {
+            onEvent(HomeEvent.ResumeTrip)
+        }
 
-        Spacer(Modifier.height(16.dp))
+        PrimaryButton(
+            text = "Complete Trip"
+        ) {
+            onEvent(HomeEvent.CompleteTrip)
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
     }
 }
+
 /**
  * Stateless reusable button
  */
@@ -79,6 +89,7 @@ private fun PrimaryButton(
     text: String,
     onClick: () -> Unit
 ) {
+
     Button(
         onClick = onClick,
         modifier = Modifier
@@ -88,4 +99,3 @@ private fun PrimaryButton(
         Text(text)
     }
 }
-

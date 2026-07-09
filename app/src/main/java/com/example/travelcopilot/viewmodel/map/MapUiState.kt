@@ -1,7 +1,7 @@
 package com.example.travelcopilot.viewmodel.map
 
 import com.example.travelcopilot.domain.model.Trip
-import com.example.travelcopilot.domain.model.TripWaypoint
+import com.example.travelcopilot.domain.model.Waypoint
 import com.google.android.gms.maps.model.LatLng
 
 data class MapUiState(
@@ -24,7 +24,7 @@ data class MapUiState(
     /**
      * Persisted trip waypoints.
      */
-    val waypoints: List<TripWaypoint> = emptyList(),
+    val waypoints: List<Waypoint> = emptyList(),
 
     /**
      * Camera follow behavior.

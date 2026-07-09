@@ -2,13 +2,10 @@ package com.example.travelcopilot.viewmodel.map
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.travelcopilot.core.state.TripStateMachine
-import com.example.travelcopilot.domain.event.TripEventType
-import com.example.travelcopilot.domain.navigation.INavigationCoordinator
-import com.example.travelcopilot.domain.navigation.ResolvedWaypoint
 import com.example.travelcopilot.domain.repository.ITripRepository
 import com.example.travelcopilot.domain.state.TripState
 import com.example.travelcopilot.infra.session.TripSessionController
+import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -21,9 +18,9 @@ data class TripMapUiState(
     val hasActiveTrip: Boolean = false
 )
 
+@HiltViewModel
 class TripMapViewModel @Inject constructor(
     private val tripRepository: ITripRepository,
-    private val stateMachine: TripStateMachine,
     private val sessionController: TripSessionController
 ) : ViewModel() {
 
@@ -45,7 +42,7 @@ class TripMapViewModel @Inject constructor(
 
                 _uiState.value = TripMapUiState(
                     tripName = trip.name,
-                    destinationName = trip.destinationName,
+                    destinationName = trip.destination?.name,
                     tripState = trip.state,
                     hasActiveTrip = true
                 )
@@ -57,16 +54,19 @@ class TripMapViewModel @Inject constructor(
         viewModelScope.launch {
             val trip = tripRepository.getActiveTrip() ?: return@launch
 
-            val lat = trip.destinationLatitude ?: return@launch
-            val lon = trip.destinationLongitude ?: return@launch
+            val dest = trip.destination ?: return@launch
 
-            sessionController.startNavigation(lat, lon, trip.destinationName)
+            sessionController.startNavigation(
+                lat = dest.latitude ?: return@launch,
+                lon = dest.longitude ?: return@launch,
+                label = dest.name
+            )
         }
     }
 
     fun endTrip() {
         viewModelScope.launch {
-            stateMachine.dispatch(TripEventType.TRIP_COMPLETED)
+            sessionController.stopTrip()
         }
     }
 }

@@ -3,7 +3,7 @@ plugins {
     id("org.jetbrains.kotlin.android")
     kotlin("kapt")
     id("com.google.dagger.hilt.android")
-}
+    }
 
 android {
     namespace = "com.example.travelcopilot"
@@ -56,8 +56,8 @@ android {
             isIncludeAndroidResources = true
         }
     }
-}
 
+}
 dependencies {
 
     // 🔹 Compose BOM

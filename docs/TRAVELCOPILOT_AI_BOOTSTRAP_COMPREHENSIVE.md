@@ -125,7 +125,7 @@ Generated from TravelCopilot.zip (actual source tree).
 - ITripEventRepository :: app/src/main/java/com/example/travelcopilot/domain/repository/ITripEventRepository.kt
 - ITripRepository :: app/src/main/java/com/example/travelcopilot/domain/repository/ITripRepository.kt
 - ITripSnapshotRepository :: app/src/main/java/com/example/travelcopilot/domain/repository/ITripSnapshotRepository.kt
-- ITripWaypointRepository :: app/src/main/java/com/example/travelcopilot/domain/repository/ITripWaypointRepository.kt
+- IWaypointRepository :: app/src/main/java/com/example/travelcopilot/domain/repository/IWaypointRepository.kt
 - IWaypointCatalogRepository :: app/src/main/java/com/example/travelcopilot/domain/repository/IWaypointCatalogRepository.kt
 - ChatRepository :: app/src/main/java/com/example/travelcopilot/data/repository/ChatRepository.kt
 - LocationRepository :: app/src/main/java/com/example/travelcopilot/data/repository/LocationRepository.kt
@@ -134,7 +134,7 @@ Generated from TravelCopilot.zip (actual source tree).
 - TripEventRepository :: app/src/main/java/com/example/travelcopilot/data/repository/TripEventRepository.kt
 - TripRepository :: app/src/main/java/com/example/travelcopilot/data/repository/TripRepository.kt
 - TripSnapshotRepository :: app/src/main/java/com/example/travelcopilot/data/repository/TripSnapshotRepository.kt
-- TripWaypointRepository :: app/src/main/java/com/example/travelcopilot/data/repository/TripWaypointRepository.kt
+- WaypointRepository :: app/src/main/java/com/example/travelcopilot/data/repository/WaypointRepository.kt
 - WaypointCatalogRepository :: app/src/main/java/com/example/travelcopilot/data/repository/WaypointCatalogRepository.kt
 - DefaultAIRepository :: app/src/main/java/com/example/travelcopilot/ai/repository/DefaultAIRepository.kt
 - IAIRepository :: app/src/main/java/com/example/travelcopilot/ai/repository/IAIRepository.kt
