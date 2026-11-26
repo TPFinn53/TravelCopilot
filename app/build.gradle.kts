@@ -95,8 +95,8 @@ dependencies {
     implementation(libs.timber)
     implementation(libs.picovoice.porcupine)
 
-    // Sherpa-ONNX will be integrated locally.
-    // implementation(libs.sherpa.onnx)
+    // Sherpa-ONNX Android library
+    implementation(files("libs/sherpa-onnx-2.0.2.aar"))
 
     implementation(libs.androidx.car.app)
 
