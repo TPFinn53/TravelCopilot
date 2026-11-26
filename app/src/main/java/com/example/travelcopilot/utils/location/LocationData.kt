@@ -5,7 +5,8 @@ data class LocationData(
     val longitude: Double,
     val speed: Float,
 
-    val placeName: String?,   // ✅ ADD THIS
-    val city: String?,        // ✅ ADD THIS
-    val regionState: String?  // ✅ ADD THIS
+    val placeName: String?,
+    val city: String?,
+    val regionState: String?,
+    val fullAddress: String? = null
 )

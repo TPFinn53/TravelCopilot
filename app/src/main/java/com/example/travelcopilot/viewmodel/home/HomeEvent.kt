@@ -35,4 +35,12 @@ sealed interface HomeEvent {
     // =========================================================
 
     data object ToggleFollowMode : HomeEvent
+
+    data object ShowCurrentLocation : HomeEvent
+
+    // =========================================================
+    // Navigation
+    // =========================================================
+
+    data object OpenSettings : HomeEvent
 }

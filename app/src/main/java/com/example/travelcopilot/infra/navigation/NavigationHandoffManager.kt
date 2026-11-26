@@ -41,7 +41,7 @@ class NavigationHandoffManager(
 
             context.startActivity(intent)
 
-            Log.d(TAG, "Navigation launched to $latitude,$longitude")
+            Log.i(TAG, "Navigation launched to $latitude,$longitude")
             true
 
         } catch (e: Exception) {
@@ -71,7 +71,7 @@ class NavigationHandoffManager(
 
             context.startActivity(intent)
 
-            Log.d(TAG, "Navigation launched to address: $address")
+            Log.i(TAG, "Navigation launched to address: $address")
             true
 
         } catch (e: Exception) {
@@ -96,7 +96,7 @@ class NavigationHandoffManager(
 
             context.startActivity(intent)
 
-            Log.d(TAG, "Fallback navigation launched")
+            Log.i(TAG, "Fallback navigation launched")
             true
 
         } catch (e: Exception) {
@@ -115,7 +115,7 @@ class NavigationHandoffManager(
 
             context.startActivity(intent)
 
-            Log.d(TAG, "Fallback address navigation launched")
+            Log.i(TAG, "Fallback address navigation launched")
             true
 
         } catch (e: Exception) {

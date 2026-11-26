@@ -22,7 +22,11 @@ data class Trip(
 
     val totalDistanceMeters: Double = 0.0,
     val driveTimeMs: Long = 0,
-    val idleTimeMs: Long = 0
+    val idleTimeMs: Long = 0,
+
+    val currentLat: Double? = null,
+    val currentLng: Double? = null,
+    val currentLocationName: String? = null
 ) {
     val isActive: Boolean
         get() = state != TripState.Completed

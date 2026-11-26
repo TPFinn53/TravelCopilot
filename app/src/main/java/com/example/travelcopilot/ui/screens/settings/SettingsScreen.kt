@@ -1,23 +1,28 @@
 package com.example.travelcopilot.ui.screens.settings
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.travelcopilot.viewmodel.settings.SettingsUiState
 import com.example.travelcopilot.viewmodel.settings.SettingsEvent
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(
     uiState: SettingsUiState,
     onEvent: (SettingsEvent) -> Unit
 ) {
+    val scrollState = rememberScrollState()
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .padding(16.dp)
+            .verticalScroll(scrollState)
     ) {
 
         Text(
@@ -28,7 +33,7 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // =====================================================
-        // STORAGE SECTION (NAVIGATION ONLY)
+        // STORAGE SECTION
         // =====================================================
 
         Text(
@@ -60,7 +65,66 @@ fun SettingsScreen(
         Spacer(modifier = Modifier.height(24.dp))
 
         // =====================================================
-        // APP SETTINGS SECTION
+        // LOCATION & GPS SETTINGS
+        // =====================================================
+
+        Text(
+            text = "Location & GPS",
+            style = MaterialTheme.typography.titleMedium
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Background Tracking Switch
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Background Tracking")
+            Switch(
+                checked = uiState.backgroundTrackingEnabled,
+                onCheckedChange = {
+                    onEvent(SettingsEvent.SetBackgroundTrackingEnabled(it))
+                }
+            )
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // GPS Polling Interval
+        Text(
+            text = "GPS Polling Interval: ${uiState.gpsPollingIntervalSeconds}s",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Slider(
+            value = uiState.gpsPollingIntervalSeconds.toFloat(),
+            onValueChange = { onEvent(SettingsEvent.SetGpsPollingInterval(it.roundToInt())) },
+            valueRange = 1f..60f,
+            steps = 59
+        )
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        // Min Update Distance
+        Text(
+            text = "Minimum Update Distance: ${uiState.minUpdateDistanceMeters}m",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Slider(
+            value = uiState.minUpdateDistanceMeters,
+            onValueChange = { onEvent(SettingsEvent.SetMinUpdateDistance(it)) },
+            valueRange = 0f..100f,
+            steps = 20
+        )
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        HorizontalDivider()
+
+        Spacer(modifier = Modifier.height(24.dp))
+
+        // =====================================================
+        // APP PREFERENCES
         // =====================================================
 
         Text(
@@ -76,7 +140,6 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text("Dark Mode")
-
             Switch(
                 checked = uiState.darkModeEnabled,
                 onCheckedChange = {
@@ -93,45 +156,10 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text("Speech")
-
             Switch(
                 checked = uiState.speechEnabled,
                 onCheckedChange = {
                     onEvent(SettingsEvent.SetSpeechEnabled(it))
-                }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Continuous Listening
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("Continuous Listening")
-
-            Switch(
-                checked = uiState.continuousListeningEnabled,
-                onCheckedChange = {
-                    onEvent(SettingsEvent.SetContinuousListeningEnabled(it))
-                }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Background Tracking
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("Background Tracking")
-
-            Switch(
-                checked = uiState.backgroundTrackingEnabled,
-                onCheckedChange = {
-                    onEvent(SettingsEvent.SetBackgroundTrackingEnabled(it))
                 }
             )
         }
@@ -144,7 +172,6 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text("Metric Units")
-
             Switch(
                 checked = uiState.metricUnitsEnabled,
                 onCheckedChange = {
@@ -152,48 +179,6 @@ fun SettingsScreen(
                 }
             )
         }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // AI Daily Summaries
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("Daily AI Summaries")
-
-            Switch(
-                checked = uiState.aiDailySummariesEnabled,
-                onCheckedChange = {
-                    onEvent(SettingsEvent.SetAiDailySummariesEnabled(it))
-                }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Voice
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text("Voice Assistant")
-
-            Switch(
-                checked = uiState.voiceEnabled,
-                onCheckedChange = {
-                    onEvent(SettingsEvent.SetVoiceEnabled(it))
-                }
-            )
-        }
-
-        Spacer(modifier = Modifier.height(24.dp))
-
-        // GPS Interval (simple display placeholder)
-        Text(
-            text = "GPS Interval: ${uiState.gpsPollingIntervalSeconds}s",
-            style = MaterialTheme.typography.bodySmall
-        )
 
         Spacer(modifier = Modifier.height(24.dp))
 
@@ -204,5 +189,7 @@ fun SettingsScreen(
                 color = MaterialTheme.colorScheme.primary
             )
         }
+        
+        Spacer(modifier = Modifier.height(32.dp))
     }
 }

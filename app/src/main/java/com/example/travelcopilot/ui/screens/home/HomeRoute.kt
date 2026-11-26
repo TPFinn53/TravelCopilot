@@ -19,7 +19,7 @@ fun HomeRoute(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
     // ---------------------------------------------------------
-    // Navigation side effects (SAFE COLLECTION)
+    // Navigation side effects
     // ---------------------------------------------------------
     LaunchedEffect(viewModel) {
 
@@ -27,8 +27,8 @@ fun HomeRoute(
 
             when (navigation) {
 
-                HomeNavigation.OpenMapScreen ->
-                    navController.navigate(Routes.MAP)
+                is HomeNavigation.OpenMapScreen ->
+                    navController.navigate(Routes.map(navigation.lat, navigation.lng))
 
                 HomeNavigation.OpenStorageScreen ->
                     navController.navigate(Routes.STORAGE)
@@ -36,10 +36,19 @@ fun HomeRoute(
                 HomeNavigation.OpenChatScreen ->
                     navController.navigate(Routes.CHAT)
 
+                HomeNavigation.OpenTripsScreen ->
+                    navController.navigate(Routes.TRIPS)
+
+                HomeNavigation.OpenCreateTripScreen ->
+                    navController.navigate(Routes.CREATE_TRIP)
+
                 is HomeNavigation.OpenTripScreen ->
                     navController.navigate(
                         Routes.tripDetail(navigation.tripId)
                     )
+
+                HomeNavigation.OpenSettingsScreen ->
+                    navController.navigate(Routes.SETTINGS)
             }
         }
     }

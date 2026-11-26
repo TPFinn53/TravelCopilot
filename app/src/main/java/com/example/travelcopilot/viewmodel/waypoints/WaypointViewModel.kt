@@ -2,60 +2,58 @@ package com.example.travelcopilot.viewmodel.waypoints
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.travelcopilot.core.state.TripStateMachine
-import com.example.travelcopilot.core.state.TripStateMachineFactory
 import com.example.travelcopilot.domain.model.CatalogWaypoint
 import com.example.travelcopilot.domain.model.Trip
 import com.example.travelcopilot.domain.model.Waypoint
 import com.example.travelcopilot.domain.model.WaypointCategory
+import com.example.travelcopilot.domain.repository.ITripRepository
 import com.example.travelcopilot.domain.repository.IWaypointCatalogRepository
-import com.example.travelcopilot.domain.repository.IWaypointRepository
+import com.example.travelcopilot.domain.waypoints.IWaypointRepository
+import com.example.travelcopilot.domain.state.ITripStateMachine
+import com.example.travelcopilot.domain.state.ITripStateMachineFactory
 import com.example.travelcopilot.domain.state.TripState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
 class WaypointViewModel @Inject constructor(
-    private val tripStateMachineFactory: TripStateMachineFactory,
-    private val tripRepository: com.example.travelcopilot.data.repository.TripRepository,
+    private val tripStateMachineFactory: ITripStateMachineFactory,
+    private val tripRepository: ITripRepository,
     private val waypointRepository: IWaypointRepository,
     private val catalogRepository: IWaypointCatalogRepository
 ) : ViewModel() {
 
 
-    private var tripStateMachine: TripStateMachine? = null
+    private var tripStateMachine: ITripStateMachine? = null
 
     private var activeTripId: Long? = null
 
 
     // =========================================================
-    // TRIP STATE BRIDGE
+    // TRIP STATE
     // =========================================================
-
-    private val tripStateFlow =
+    private val _tripState =
         MutableStateFlow<TripState>(TripState.Idle)
 
+    val tripState: StateFlow<TripState> =
+        _tripState.asStateFlow()
 
+    // =========================================================
+    // ACTIVE TRIP
+    // =========================================================
     val activeTrip: StateFlow<Trip?> =
-        combine(
-            tripRepository.observeActiveTrip(),
-            tripStateFlow
-        ) { trip, state ->
-
-            val active =
-                state is TripState.Active ||
-                        state is TripState.Paused ||
-                        state is TripState.Resuming
-
-            if (active) trip else null
-
-        }.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5000),
-            null
-        )
+        tripRepository.observeActiveTrip()
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5000),
+                null
+            )
 
 
     // =========================================================
@@ -64,7 +62,6 @@ class WaypointViewModel @Inject constructor(
 
     private val _waypoints =
         MutableStateFlow<List<Waypoint>>(emptyList())
-
 
     val waypoints: StateFlow<List<Waypoint>> =
         _waypoints.asStateFlow()
@@ -78,11 +75,8 @@ class WaypointViewModel @Inject constructor(
     private val _catalogWaypoints =
         MutableStateFlow<List<CatalogWaypoint>>(emptyList())
 
-
     val catalogWaypoints: StateFlow<List<CatalogWaypoint>> =
         _catalogWaypoints.asStateFlow()
-
-
 
     // =========================================================
     // ATTACH TRIP
@@ -95,21 +89,17 @@ class WaypointViewModel @Inject constructor(
         tripStateMachine =
             tripStateMachineFactory.create(tripId)
 
-
         viewModelScope.launch {
 
-            tripStateMachine
-                ?.state
-                ?.collect { state ->
-
-                    tripStateFlow.value = state
+            tripStateMachine!!
+                .state
+                .collect { state ->
+                    _tripState.value = state
                 }
         }
 
-
         refreshWaypoints()
     }
-
 
 
     // =========================================================
@@ -119,7 +109,6 @@ class WaypointViewModel @Inject constructor(
     fun refreshWaypoints() {
 
         val tripId = activeTripId ?: return
-
 
         viewModelScope.launch {
 
@@ -143,32 +132,22 @@ class WaypointViewModel @Inject constructor(
 
         val tripId = activeTripId ?: return
 
-
         viewModelScope.launch {
 
             waypointRepository.insert(
 
                 Waypoint(
                     id = 0,
-
                     tripId = tripId,
-
                     query = query,
-
                     name = name,
-
                     latitude = latitude,
-
                     longitude = longitude,
-
                     category = null,
-
                     orderIndex = _waypoints.value.size,
-
                     isPinned = false
                 )
             )
-
 
             refreshWaypoints()
         }
@@ -214,7 +193,6 @@ class WaypointViewModel @Inject constructor(
                 )
         }
     }
-
 
 
     fun refreshNearbyByCategory(

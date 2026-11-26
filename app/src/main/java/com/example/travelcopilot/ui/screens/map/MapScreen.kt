@@ -1,10 +1,13 @@
 package com.example.travelcopilot.ui.screens.map
 
+import android.content.res.Configuration
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.example.travelcopilot.ui.theme.TravelCopilotTheme
 import com.example.travelcopilot.viewmodel.map.MapUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -49,6 +52,7 @@ fun MapScreen(
         }
     }
 }
+
 @Composable
 fun MapContainer(
     modifier: Modifier = Modifier,
@@ -60,7 +64,7 @@ fun MapContainer(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(16.dp)
-        ) {
+            ) {
 
             Text(
                 text = "Map View",
@@ -98,6 +102,7 @@ fun MapContainer(
         }
     }
 }
+
 @Composable
 fun TripStatusPanel(uiState: MapUiState) {
     Card(
@@ -127,5 +132,21 @@ fun TripStatusPanel(uiState: MapUiState) {
                 )
             }
         }
+    }
+}
+
+@Preview(showBackground = true, name = "Map Screen - Light Mode")
+@Composable
+fun MapScreenPreview() {
+    TravelCopilotTheme {
+        MapScreen(onBack = {})
+    }
+}
+
+@Preview(showBackground = true, name = "Map Screen - Dark Mode", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun MapScreenDarkPreview() {
+    TravelCopilotTheme(darkTheme = true) {
+        MapScreen(onBack = {})
     }
 }

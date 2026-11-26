@@ -1,48 +1,48 @@
 package com.example.travelcopilot.ui.screens.main
 
 import android.content.Intent
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.foundation.layout.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.travelcopilot.infra.copilot.CopilotService
-import com.example.travelcopilot.ui.components.MicrophonePermissionGate
+import com.example.travelcopilot.ui.components.AppPermissionGate
+import com.example.travelcopilot.ui.components.VoicePulseOverlay
 import com.example.travelcopilot.ui.navigation.NavigationGraph
 import com.example.travelcopilot.viewmodel.main.MainViewModel
 
 @Composable
-fun MainScreen() {
-
+fun MainScreen(
+    viewModel: MainViewModel = hiltViewModel()
+) {
     val context = LocalContext.current
-
+    val voiceState by viewModel.voiceState.collectAsState()
+    val amplitude by viewModel.amplitude.collectAsState()
     val serviceStarted = remember { mutableStateOf(false) }
 
-    MicrophonePermissionGate {
-
-        // ------------------------------------------------------------
-        // Start background service ONCE
-        // ------------------------------------------------------------
+    AppPermissionGate {
+        // Start the background service
         LaunchedEffect(Unit) {
             if (!serviceStarted.value) {
-
-                val intent = Intent(
-                    context,
-                    CopilotService::class.java
-                ).apply {
+                val intent = Intent(context, CopilotService::class.java).apply {
                     action = CopilotService.ACTION_START
                 }
-
-                context.startService(intent)
-
+                ContextCompat.startForegroundService(context, intent)
                 serviceStarted.value = true
             }
         }
 
-        // ------------------------------------------------------------
-        // App navigation root
-        // ------------------------------------------------------------
-        NavigationGraph()
+        Box(modifier = Modifier.fillMaxSize()) {
+            // Polarsteps-style Map and Timeline Navigation
+            NavigationGraph()
+
+            // Dynamic Voice Pulse
+            VoicePulseOverlay(
+                state = voiceState,
+                amplitude = amplitude
+            )
+        }
     }
 }

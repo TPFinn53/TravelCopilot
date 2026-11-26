@@ -100,6 +100,24 @@ class SettingsRepository @Inject constructor() {
             )
     }
 
+    suspend fun setMinUpdateDistanceMeters(
+        distance: Float
+    ) {
+        _settings.value =
+            _settings.value.copy(
+                minUpdateDistanceMeters = distance
+            )
+    }
+
+    suspend fun setLocationAccuracyPriority(
+        priority: Int
+    ) {
+        _settings.value =
+            _settings.value.copy(
+                locationAccuracyPriority = priority
+            )
+    }
+
     // =========================================================
     // AI
     // =========================================================

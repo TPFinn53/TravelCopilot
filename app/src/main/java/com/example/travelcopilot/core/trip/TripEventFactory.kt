@@ -155,7 +155,12 @@ object TripEventFactory {
                     reason = metadata["reason"] as? String
                 )
 
-            TripEventType.NAVIGATION_REPLANED -> TODO()
+            TripEventType.NAVIGATION_REPLANED ->
+                NavigationReplaned(
+                    timestamp = timestamp,
+                    tripId = tripId,
+                    reason = metadata["reason"] as? String
+                )
         }
     }
 }

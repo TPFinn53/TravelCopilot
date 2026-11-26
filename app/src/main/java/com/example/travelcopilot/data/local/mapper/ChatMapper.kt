@@ -9,7 +9,8 @@ fun ChatMessageEntity.toDomain(): ChatMessage {
         tripId = tripId,
         role = role,
         content = text,
-        timestamp = timestamp
+        timestamp = timestamp,
+        isVoice = isVoice
     )
 }
 
@@ -19,6 +20,7 @@ fun ChatMessage.toEntity(): ChatMessageEntity {
         tripId = tripId,
         role = role,
         text = content,
-        timestamp = timestamp
+        timestamp = timestamp,
+        isVoice = isVoice
     )
 }

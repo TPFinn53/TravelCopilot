@@ -6,7 +6,7 @@ import com.example.travelcopilot.core.transaction.TripTransactionManager
 import com.example.travelcopilot.domain.repository.ITripEventRepository
 import com.example.travelcopilot.domain.repository.ITripRepository
 import com.example.travelcopilot.domain.repository.ITripSnapshotRepository
-import com.example.travelcopilot.domain.repository.ITripStateMachineFactory
+import com.example.travelcopilot.domain.state.ITripStateMachineFactory
 import javax.inject.Inject
 import javax.inject.Singleton
 

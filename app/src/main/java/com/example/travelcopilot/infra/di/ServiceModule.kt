@@ -47,17 +47,6 @@ object ServiceModule {
 
     @Provides
     @Singleton
-    fun provideConnectivityManager(
-        @ApplicationContext context: Context
-    ): ConnectivityManager {
-
-        return context.getSystemService(
-            ConnectivityManager::class.java
-        )
-    }
-
-    @Provides
-    @Singleton
     fun provideAudioManager(
         @ApplicationContext context: Context
     ): AudioManager {
@@ -65,18 +54,5 @@ object ServiceModule {
         return context.getSystemService(
             AudioManager::class.java
         )
-    }
-
-    // =========================================================
-    // LOCATION SERVICES
-    // =========================================================
-
-    @Provides
-    @Singleton
-    fun provideGeocoder(
-        @ApplicationContext context: Context
-    ): Geocoder {
-
-        return Geocoder(context)
     }
 }

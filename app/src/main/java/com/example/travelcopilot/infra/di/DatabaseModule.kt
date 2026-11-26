@@ -1,13 +1,17 @@
 package com.example.travelcopilot.infra.di
 
 import android.content.Context
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import androidx.room.Room
 import com.example.travelcopilot.data.local.AppDatabase
 import com.example.travelcopilot.data.local.dao.ChatDao
+import com.example.travelcopilot.data.local.dao.MemoryDao
 import com.example.travelcopilot.data.local.dao.TripDao
 import com.example.travelcopilot.data.local.dao.TripEventDao
 import com.example.travelcopilot.data.local.dao.TripLocationDao
 import com.example.travelcopilot.data.local.dao.TripSnapshotDao
+import com.example.travelcopilot.data.local.dao.TripSummaryDao
 import com.example.travelcopilot.data.local.dao.WaypointCatalogDao
 import com.example.travelcopilot.data.local.dao.WaypointDao
 import dagger.Module
@@ -20,6 +24,14 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
+    private val MIGRATION_5_6 = object : Migration(5, 6) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+            db.execSQL("CREATE TABLE chat_messages_new (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `tripId` INTEGER, `text` TEXT NOT NULL, `role` TEXT NOT NULL, `timestamp` INTEGER NOT NULL, `isVoice` INTEGER NOT NULL DEFAULT 0)")
+            db.execSQL("INSERT INTO chat_messages_new (id, tripId, text, role, timestamp, isVoice) SELECT id, tripId, text, role, timestamp, 0 FROM chat_messages")
+            db.execSQL("DROP TABLE chat_messages")
+            db.execSQL("ALTER TABLE chat_messages_new RENAME TO chat_messages")
+        }
+    }
 
     // =========================================================
     // DATABASE
@@ -36,7 +48,7 @@ object DatabaseModule {
             AppDatabase::class.java,
             "travelcopilot.db"
         )
-            .fallbackToDestructiveMigration()
+            .addMigrations(MIGRATION_5_6)
             .build()
     }
 
@@ -112,4 +124,24 @@ object DatabaseModule {
         database: AppDatabase
     ): WaypointDao =
         database.waypointDao()
+
+    // =========================================================
+    // TRIP SUMMARY DAO
+    // =========================================================
+    @Provides
+    @Singleton
+    fun provideTripSummaryDao(
+        database: AppDatabase
+    ): TripSummaryDao =
+        database.tripSummaryDao()
+
+    // =========================================================
+    // MEMORY DAO
+    // =========================================================
+    @Provides
+    @Singleton
+    fun provideMemoryDao(
+        database: AppDatabase
+    ): MemoryDao =
+        database.memoryDao()
 }

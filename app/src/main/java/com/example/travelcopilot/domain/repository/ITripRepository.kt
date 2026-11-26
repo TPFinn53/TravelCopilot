@@ -18,6 +18,8 @@ interface ITripRepository {
 
     suspend fun deleteTrip(tripId: Long)
 
+    suspend fun setActiveTrip(tripId: Long?)
+
 
     // =========================================================
     // OBSERVATION
@@ -28,6 +30,8 @@ interface ITripRepository {
     fun observeActiveTrip(): Flow<Trip?>
 
     fun observeActiveTripId(): Flow<Long?>
+
+    fun observeTrip(tripId: Long): Flow<Trip?>
 
 
     // =========================================================

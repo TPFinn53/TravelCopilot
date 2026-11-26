@@ -121,13 +121,13 @@ object TripReducer {
             is TripEvent.StopSuggestion,
             is TripEvent.TripPaused,
             is TripEvent.TripResumed,
-            is TripEvent.DestinationArrived -> {
+            is TripEvent.DestinationArrived,
+            is TripEvent.WaypointArrived,
+            is TripEvent.WaypointLeft,
+            is TripEvent.WaypointSkipped,
+            is TripEvent.NavigationReplaned -> {
                 // no state mutation yet
             }
-
-            is TripEvent.WaypointArrived -> TODO()
-            is TripEvent.WaypointLeft -> TODO()
-            is TripEvent.WaypointSkipped -> TODO()
         }
 
         effects += SideEffect.PersistState(

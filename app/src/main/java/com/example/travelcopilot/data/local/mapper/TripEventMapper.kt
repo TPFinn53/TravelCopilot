@@ -127,9 +127,25 @@ fun TripEvent.toEntity(): TripEventEntity {
                 textValue = locationName
             )
 
-        is WaypointArrived -> TODO()
-        is WaypointLeft -> TODO()
-        is WaypointSkipped -> TODO()
+        is WaypointArrived ->
+            baseEntity(this, TripEventType.WAYPOINT_ARRIVED).copy(
+                longValue = waypointId,
+                textValue = waypointName
+            )
+        is WaypointLeft ->
+            baseEntity(this, TripEventType.WAYPOINT_LEFT).copy(
+                longValue = waypointId,
+                textValue = waypointName
+            )
+        is WaypointSkipped ->
+            baseEntity(this, TripEventType.WAYPOINT_SKIPPED).copy(
+                longValue = waypointId,
+                textValue = "$waypointName|$reason"
+            )
+        is NavigationReplaned ->
+            baseEntity(this, TripEventType.NAVIGATION_REPLANED).copy(
+                textValue = reason
+            )
     }
 }
 
@@ -243,9 +259,35 @@ fun TripEventEntity.toDomain(): TripEvent {
         TripEventType.SUGGESTED_STOP ->
             StopSuggestion(timestamp, tripId, textValue.orEmpty())
 
-        TripEventType.WAYPOINT_ARRIVED -> TODO()
-        TripEventType.WAYPOINT_LEFT -> TODO()
-        TripEventType.WAYPOINT_SKIPPED -> TODO()
-        TripEventType.NAVIGATION_REPLANED -> TODO()
+        TripEventType.WAYPOINT_ARRIVED ->
+            WaypointArrived(
+                timestamp = timestamp,
+                tripId = tripId,
+                waypointId = longValue ?: 0L,
+                waypointName = textValue
+            )
+        TripEventType.WAYPOINT_LEFT ->
+            WaypointLeft(
+                timestamp = timestamp,
+                tripId = tripId,
+                waypointId = longValue ?: 0L,
+                waypointName = textValue
+            )
+        TripEventType.WAYPOINT_SKIPPED -> {
+            val parts = textValue?.split("|") ?: listOf("", "")
+            WaypointSkipped(
+                timestamp = timestamp,
+                tripId = tripId,
+                waypointId = longValue ?: 0L,
+                waypointName = parts.getOrElse(0) { "" },
+                reason = parts.getOrElse(1) { "" }
+            )
+        }
+        TripEventType.NAVIGATION_REPLANED ->
+            NavigationReplaned(
+                timestamp = timestamp,
+                tripId = tripId,
+                reason = textValue
+            )
     }
 }

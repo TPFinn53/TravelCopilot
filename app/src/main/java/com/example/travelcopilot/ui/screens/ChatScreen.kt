@@ -1,15 +1,19 @@
 package com.example.travelcopilot.ui.screens
 
+import android.content.res.Configuration
+import android.util.Log
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.travelcopilot.domain.model.Role
 import com.example.travelcopilot.domain.model.ChatMessage
+import com.example.travelcopilot.ui.theme.TravelCopilotTheme
 import com.example.travelcopilot.viewmodel.chat.ChatViewModel
 
 @Composable
@@ -19,6 +23,19 @@ fun ChatScreen(
 ) {
     val messages by viewModel.messages.collectAsState()
 
+    ChatScreenContent(
+        messages = messages,
+        onBack = onBack,
+        onSend = { text -> viewModel.sendMessage(text) }
+    )
+}
+
+@Composable
+fun ChatScreenContent(
+    messages: List<ChatMessage>,
+    onBack: () -> Unit,
+    onSend: (String) -> Unit
+) {
     // ✅ Persist scroll across tab switches
     val listState = rememberSaveable(saver = LazyListState.Saver) {
         LazyListState()
@@ -48,7 +65,11 @@ fun ChatScreen(
             state = listState,
             contentPadding = PaddingValues(8.dp)
         ) {
-            items(messages, key = { it.id }) { message ->
+            // Filter out blank messages (like the typing marker) from the bubble list
+            items(
+                items = messages.filter { it.content.isNotBlank() },
+                key = { it.id }
+            ) { message ->
                 ChatBubble(message)
             }
 
@@ -69,17 +90,17 @@ fun ChatScreen(
 
         // ✏️ Input
         ChatInputBar(
-            onSend = { text ->
-                viewModel.sendMessage(text)
-            }
+            onSend = onSend
         )
     }
 }
+
 fun isTyping(messages: List<ChatMessage>): Boolean {
     val last = messages.lastOrNull() ?: return false
 
     return last.role == Role.AI && last.content.isBlank()
 }
+
 @Composable
 fun TypingIndicator() {
 
@@ -103,6 +124,7 @@ fun TypingIndicator() {
         modifier = Modifier.padding(8.dp)
     )
 }
+
 @Composable
 fun ChatBubble(message: ChatMessage) {
 
@@ -133,12 +155,13 @@ fun ChatBubble(message: ChatMessage) {
         }
     }
 }
+
 @Composable
 fun ChatInputBar(
     onSend: (String) -> Unit
 ) {
     var text by remember { mutableStateOf("") }
-
+    Log.i("FINN", "rendering chat screen")
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -164,5 +187,74 @@ fun ChatInputBar(
         ) {
             Text("Send")
         }
+    }
+}
+
+@Preview(showBackground = true, name = "Chat Screen - Light Mode")
+@Preview(showBackground = true, name = "Chat Screen - Dark Mode", uiMode = Configuration.UI_MODE_NIGHT_YES)
+@Composable
+fun ChatScreenPreview() {
+    TravelCopilotTheme {
+        ChatScreenContent(
+            messages = listOf(
+                ChatMessage(id = 1, tripId = 1, role = Role.USER, content = "Hello!", timestamp = 0),
+                ChatMessage(id = 2, tripId = 1, role = Role.AI, content = "Hi! How can I help you with your trip?", timestamp = 0),
+                ChatMessage(id = 3, tripId = 1, role = Role.USER, content = "Suggest some places in Paris", timestamp = 0),
+                ChatMessage(id = 4, tripId = 1, role = Role.AI, content = "Sure! You should visit the Eiffel Tower and Louvre Museum.", timestamp = 0)
+            ),
+            onBack = {},
+            onSend = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Chat Screen - Typing")
+@Composable
+fun ChatScreenTypingPreview() {
+    TravelCopilotTheme {
+        ChatScreenContent(
+            messages = listOf(
+                ChatMessage(id = 1, tripId = 1, role = Role.USER, content = "What are you doing?", timestamp = 0),
+                ChatMessage(id = 2, tripId = 1, role = Role.AI, content = "", timestamp = 0)
+            ),
+            onBack = {},
+            onSend = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Chat Bubble - User")
+@Composable
+fun ChatBubbleUserPreview() {
+    TravelCopilotTheme {
+        ChatBubble(
+            message = ChatMessage(id = 1, tripId = 1, role = Role.USER, content = "Hello, I'm planning a trip!", timestamp = 0)
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Chat Bubble - AI")
+@Composable
+fun ChatBubbleAIPreview() {
+    TravelCopilotTheme {
+        ChatBubble(
+            message = ChatMessage(id = 1, tripId = 1, role = Role.AI, content = "I can help you with that! Where are you going?", timestamp = 0)
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Chat Input Bar")
+@Composable
+fun ChatInputBarPreview() {
+    TravelCopilotTheme {
+        ChatInputBar(onSend = {})
+    }
+}
+
+@Preview(showBackground = true, name = "Typing Indicator")
+@Composable
+fun TypingIndicatorPreview() {
+    TravelCopilotTheme {
+        TypingIndicator()
     }
 }

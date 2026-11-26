@@ -8,7 +8,8 @@ object VoiceCommandParser {
         val normalized = input.lowercase()
 
         return when {
-            normalized.startsWith("log") -> VoiceCommand.LOG_NOTE
+            normalized.contains("navigate to") || normalized.contains("go to") || normalized.contains("directions to") -> VoiceCommand.NAVIGATE_TO
+            normalized.startsWith("log") || normalized.startsWith("note") -> VoiceCommand.LOG_NOTE
             normalized.contains("start") -> VoiceCommand.START_TRIP
             normalized.contains("pause") -> VoiceCommand.PAUSE_TRIP
             normalized.contains("resume") -> VoiceCommand.RESUME_TRIP
@@ -22,6 +23,14 @@ object VoiceCommandParser {
             .substringAfter("log", "")
             .substringAfter("note", "")
             .substringAfter("this", "")
+            .trim()
+    }
+
+    fun extractDestination(input: String): String {
+        return input
+            .substringAfter("navigate to", "")
+            .substringAfter("go to", "")
+            .substringAfter("directions to", "")
             .trim()
     }
 }

@@ -87,6 +87,12 @@ sealed class TripEvent {
         val destinationName: String?
     ) : TripEvent()
 
+    data class NavigationReplaned(
+        override val timestamp: Long,
+        override val tripId: Long,
+        val reason: String? = null
+    ) : TripEvent()
+
     // =========================================================
     // INTERACTION
     // =========================================================

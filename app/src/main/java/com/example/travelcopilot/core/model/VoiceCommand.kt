@@ -5,6 +5,7 @@ enum class VoiceCommand {
     PAUSE_TRIP,
     RESUME_TRIP,
     STOP_TRIP,
-    LOG_NOTE,     // 👈 NEW
+    LOG_NOTE,
+    NAVIGATE_TO,  // 👈 NEW
     UNKNOWN
 }

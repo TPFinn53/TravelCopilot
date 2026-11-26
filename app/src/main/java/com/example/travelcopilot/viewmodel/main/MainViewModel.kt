@@ -4,41 +4,82 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.travelcopilot.core.voice.VoiceState
 import com.example.travelcopilot.core.voice.VoiceStateHolder
+import com.example.travelcopilot.infra.location.ILocationTracker
+import com.example.travelcopilot.infra.location.LocationProvider
 import com.example.travelcopilot.infra.speech.AudioAmplitudeManager
-import com.example.travelcopilot.storage.StorageManager
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
 import javax.inject.Inject
+import java.util.Locale
 
 @HiltViewModel
-class MainViewModel @Inject constructor() : ViewModel() {
+class MainViewModel @Inject constructor(
+    val voiceStateHolder: VoiceStateHolder,
+    val audioAmplitudeManager: AudioAmplitudeManager,
+    val locationTracker: ILocationTracker,
+    val locationProvider: LocationProvider
+) : ViewModel() {
 
-    private val _uiState =
-        MutableStateFlow(MainUiState())
+    val voiceState: StateFlow<VoiceState> = voiceStateHolder.state
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), VoiceState.IDLE)
 
-    val uiState =
-        _uiState.asStateFlow()
+    val amplitude: StateFlow<Float> = audioAmplitudeManager.amplitude
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0f)
 
-    fun onEvent(
-        event: MainEvent
-    ) {
+    private val _currentLocationName = MutableStateFlow<String?>(null)
+    val currentLocationName: StateFlow<String?> = _currentLocationName.asStateFlow()
 
-        when (event) {
+    val isLocationTracking: StateFlow<Boolean> = flow {
+        while (true) {
+            emit(locationTracker.isTracking())
+            kotlinx.coroutines.delay(2000)
+        }
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-            is MainEvent.SetTheme -> {
+    init {
+        updateLocationName()
+        
+        // Also update whenever location changes if tracking is active
+        viewModelScope.launch {
+            locationTracker.locationStream.collect {
+                updateLocationName()
+            }
+        }
+    }
 
-                _uiState.update {
-                    it.copy(
-                        darkTheme = event.enabled
-                    )
-                }
+    private fun updateLocationName() {
+        viewModelScope.launch {
+            val location = locationProvider.getCurrentLocation()
+            if (location == null) {
+                _currentLocationName.value = "Locating..."
+                return@launch
             }
 
-            else -> {}
+            val latLon = String.format(Locale.US, "%.4f, %.4f", location.latitude, location.longitude)
+            
+            // 🛠️ Priority 1: Use the full address string from geocoder if substantial
+            val fullAddr = location.fullAddress?.trim()
+            
+            // 🛠️ Priority 2: Reconstruct from components
+            val components = listOfNotNull(
+                location.placeName,
+                location.city,
+                location.regionState
+            ).filter { it.isNotBlank() }
+            val joined = components.joinToString(", ")
+
+            val bestName = when {
+                !fullAddr.isNullOrBlank() && fullAddr.length >= joined.length -> fullAddr
+                joined.isNotBlank() -> joined
+                else -> ""
+            }
+
+            _currentLocationName.value = if (bestName.isNotBlank()) {
+                "$bestName ($latLon)"
+            } else {
+                latLon
+            }
         }
     }
 }

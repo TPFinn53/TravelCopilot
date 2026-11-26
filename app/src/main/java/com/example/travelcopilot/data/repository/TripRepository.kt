@@ -106,6 +106,10 @@ class TripRepository @Inject constructor(
             .observeActiveTripId()
     }
 
+    override fun observeTrip(tripId: Long): Flow<Trip?> {
+        return tripDao.observeTripById(tripId).map { it?.toDomain() }
+    }
+
     override suspend fun updateWaypoint(waypoint: Waypoint) {
         TODO("Not yet implemented")
     }
@@ -140,7 +144,7 @@ class TripRepository @Inject constructor(
     // ACTIVE TRIP CONTROL
     // =========================================================
 
-    suspend fun setActiveTrip(
+    override suspend fun setActiveTrip(
         tripId: Long?
     ) =
         withContext(dispatcher) {

@@ -4,22 +4,21 @@ pluginManagement {
         mavenCentral()
         gradlePluginPortal()
     }
-
-    plugins {
-        id("com.android.application") version "8.6.0"
-        id("org.jetbrains.kotlin.android") version "1.9.24"
-        id("com.google.dagger.hilt.android") version "2.51"
-        kotlin("kapt") version "1.9.24"
-    }
 }
 
 dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+
     repositories {
         google()
         mavenCentral()
+        // Primary Sherpa-ONNX repository root for Android AARs
+        maven { url = uri("https://k2-fsa.github.io/sherpa/onnx/android/") }
+        maven { url = uri("https://k2-fsa.github.io/sherpa/onnx/") }
+        maven { url = uri("https://jitpack.io") }
     }
 }
 
 rootProject.name = "TravelCopilot"
+
 include(":app")

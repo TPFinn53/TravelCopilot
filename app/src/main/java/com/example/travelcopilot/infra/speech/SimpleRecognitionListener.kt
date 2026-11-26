@@ -4,25 +4,16 @@ import android.os.Bundle
 import android.speech.RecognitionListener
 import android.util.Log
 
-class SimpleRecognitionListener(
-    private val onResult: (String) -> Unit
-) : RecognitionListener {
+open class SimpleRecognitionListener : RecognitionListener {
 
     override fun onResults(results: Bundle?) {
-        val matches = results
-            ?.getStringArrayList(android.speech.SpeechRecognizer.RESULTS_RECOGNITION)
-
-        val text = matches?.firstOrNull()
-        if (text != null) {
-            onResult(text)
-        }
+        // To be overridden
     }
 
     override fun onError(error: Int) {
         Log.e("Speech", "Error: $error")
     }
 
-    // Required overrides (can be empty)
     override fun onReadyForSpeech(params: Bundle?) {}
     override fun onBeginningOfSpeech() {}
     override fun onRmsChanged(rmsdB: Float) {}

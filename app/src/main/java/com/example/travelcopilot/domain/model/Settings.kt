@@ -36,6 +36,17 @@ data class Settings(
      */
     val gpsPollingIntervalSeconds: Int = 15,
 
+    /**
+     * Minimum distance in meters before a new location update is triggered.
+     */
+    val minUpdateDistanceMeters: Float = 0f,
+
+    /**
+     * Priority for location accuracy.
+     * Uses com.google.android.gms.location.Priority constants.
+     */
+    val locationAccuracyPriority: Int = 100, // Priority.PRIORITY_HIGH_ACCURACY
+
     // =========================================================
     // AI Features
     // =========================================================

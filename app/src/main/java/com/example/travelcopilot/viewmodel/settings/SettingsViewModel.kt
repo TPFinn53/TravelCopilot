@@ -1,6 +1,5 @@
 package com.example.travelcopilot.viewmodel.settings
 
-import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.travelcopilot.data.repository.SettingsRepository
@@ -40,33 +39,21 @@ class SettingsViewModel @Inject constructor(
 
                     _uiState.value =
                         SettingsUiState(
-
-                            darkModeEnabled =
-                                settings.darkModeEnabled,
-
-                            speechEnabled =
-                                settings.speechEnabled,
-
-                            continuousListeningEnabled =
-                                settings.continuousListeningEnabled,
-
-                            backgroundTrackingEnabled =
-                                settings.backgroundTrackingEnabled,
-
-                            metricUnitsEnabled =
-                                settings.metricUnitsEnabled,
-
-                            aiDailySummariesEnabled =
-                                settings.aiDailySummariesEnabled,
-
-                            gpsPollingIntervalSeconds =
-                                settings.gpsPollingIntervalSeconds,
-
+                            darkModeEnabled = settings.darkModeEnabled,
+                            speechEnabled = settings.speechEnabled,
+                            continuousListeningEnabled = settings.continuousListeningEnabled,
+                            backgroundTrackingEnabled = settings.backgroundTrackingEnabled,
+                            metricUnitsEnabled = settings.metricUnitsEnabled,
+                            aiDailySummariesEnabled = settings.aiDailySummariesEnabled,
+                            gpsPollingIntervalSeconds = settings.gpsPollingIntervalSeconds,
+                            minUpdateDistanceMeters = settings.minUpdateDistanceMeters,
+                            locationAccuracyPriority = settings.locationAccuracyPriority,
                             isLoading = false
                         )
                 }
         }
     }
+
     fun clearMessage() {
         _uiState.update { it.copy(message = null) }
     }
@@ -87,7 +74,6 @@ class SettingsViewModel @Inject constructor(
                 }
             }
             is SettingsEvent.SetVoiceEnabled -> {
-
                 _uiState.update {
                     it.copy(voiceEnabled = event.enabled)
                 }
@@ -101,52 +87,39 @@ class SettingsViewModel @Inject constructor(
             }
 
             is SettingsEvent.SetDarkMode -> {
-
-                updateDarkMode(
-                    enabled = event.enabled
-                )
+                updateDarkMode(enabled = event.enabled)
             }
 
             is SettingsEvent.SetSpeechEnabled -> {
-
-                updateSpeechEnabled(
-                    enabled = event.enabled
-                )
+                updateSpeechEnabled(enabled = event.enabled)
             }
 
             is SettingsEvent.SetContinuousListeningEnabled -> {
-
-                updateContinuousListening(
-                    enabled = event.enabled
-                )
+                updateContinuousListening(enabled = event.enabled)
             }
 
             is SettingsEvent.SetBackgroundTrackingEnabled -> {
-
-                updateBackgroundTracking(
-                    enabled = event.enabled
-                )
+                updateBackgroundTracking(enabled = event.enabled)
             }
 
             is SettingsEvent.SetMetricUnitsEnabled -> {
-
-                updateMetricUnits(
-                    enabled = event.enabled
-                )
+                updateMetricUnits(enabled = event.enabled)
             }
 
             is SettingsEvent.SetAiDailySummariesEnabled -> {
-
-                updateAiDailySummaries(
-                    enabled = event.enabled
-                )
+                updateAiDailySummaries(enabled = event.enabled)
             }
 
             is SettingsEvent.SetGpsPollingInterval -> {
+                updateGpsPollingInterval(seconds = event.seconds)
+            }
 
-                updateGpsPollingInterval(
-                    seconds = event.seconds
-                )
+            is SettingsEvent.SetMinUpdateDistance -> {
+                updateMinUpdateDistance(meters = event.meters)
+            }
+
+            is SettingsEvent.SetLocationAccuracyPriority -> {
+                updateLocationAccuracyPriority(priority = event.priority)
             }
         }
     }
@@ -155,89 +128,57 @@ class SettingsViewModel @Inject constructor(
     // PRIVATE HELPERS
     // =========================================================
 
-
-
-    private fun updateDarkMode(
-        enabled: Boolean
-    ) {
-
+    private fun updateDarkMode(enabled: Boolean) {
         viewModelScope.launch {
-
-            settingsRepository.setDarkModeEnabled(
-                enabled
-            )
+            settingsRepository.setDarkModeEnabled(enabled)
         }
     }
 
-    private fun updateSpeechEnabled(
-        enabled: Boolean
-    ) {
-
+    private fun updateSpeechEnabled(enabled: Boolean) {
         viewModelScope.launch {
-
-            settingsRepository.setSpeechEnabled(
-                enabled
-            )
+            settingsRepository.setSpeechEnabled(enabled)
         }
     }
 
-    private fun updateContinuousListening(
-        enabled: Boolean
-    ) {
-
+    private fun updateContinuousListening(enabled: Boolean) {
         viewModelScope.launch {
-
-            settingsRepository.setContinuousListeningEnabled(
-                enabled
-            )
+            settingsRepository.setContinuousListeningEnabled(enabled)
         }
     }
 
-    private fun updateBackgroundTracking(
-        enabled: Boolean
-    ) {
-
+    private fun updateBackgroundTracking(enabled: Boolean) {
         viewModelScope.launch {
-
-            settingsRepository.setBackgroundTrackingEnabled(
-                enabled
-            )
+            settingsRepository.setBackgroundTrackingEnabled(enabled)
         }
     }
 
-    private fun updateMetricUnits(
-        enabled: Boolean
-    ) {
-
+    private fun updateMetricUnits(enabled: Boolean) {
         viewModelScope.launch {
-
-            settingsRepository.setMetricUnitsEnabled(
-                enabled
-            )
+            settingsRepository.setMetricUnitsEnabled(enabled)
         }
     }
 
-    private fun updateAiDailySummaries(
-        enabled: Boolean
-    ) {
-
+    private fun updateAiDailySummaries(enabled: Boolean) {
         viewModelScope.launch {
-
-            settingsRepository.setAiDailySummariesEnabled(
-                enabled
-            )
+            settingsRepository.setAiDailySummariesEnabled(enabled)
         }
     }
 
-    private fun updateGpsPollingInterval(
-        seconds: Int
-    ) {
-
+    private fun updateGpsPollingInterval(seconds: Int) {
         viewModelScope.launch {
+            settingsRepository.setGpsPollingIntervalSeconds(seconds)
+        }
+    }
 
-            settingsRepository.setGpsPollingIntervalSeconds(
-                seconds
-            )
+    private fun updateMinUpdateDistance(meters: Float) {
+        viewModelScope.launch {
+            settingsRepository.setMinUpdateDistanceMeters(meters)
+        }
+    }
+
+    private fun updateLocationAccuracyPriority(priority: Int) {
+        viewModelScope.launch {
+            settingsRepository.setLocationAccuracyPriority(priority)
         }
     }
 }

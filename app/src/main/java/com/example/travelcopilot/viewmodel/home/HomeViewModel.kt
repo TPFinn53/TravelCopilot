@@ -2,45 +2,38 @@ package com.example.travelcopilot.viewmodel.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.travelcopilot.domain.model.Trip
+import com.example.travelcopilot.domain.model.TripLocation
+import com.example.travelcopilot.domain.repository.ILocationRepository
 import com.example.travelcopilot.domain.repository.ITripRepository
+import com.example.travelcopilot.infra.location.LocationProvider
 import com.example.travelcopilot.infra.session.TripSessionController
 import com.example.travelcopilot.domain.state.TripState
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import javax.inject.Inject
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
     private val tripRepository: ITripRepository,
-    private val tripSessionController: TripSessionController
+    private val locationRepository: ILocationRepository,
+    private val tripSessionController: TripSessionController,
+    private val locationProvider: LocationProvider
 ) : ViewModel() {
 
-    // ---------------------------------------------------------
-    // Navigation
-    // ---------------------------------------------------------
-
     private val _navigation = MutableSharedFlow<HomeNavigation>()
-    val navigation: SharedFlow<HomeNavigation> =
-        _navigation.asSharedFlow()
+    val navigation: SharedFlow<HomeNavigation> = _navigation.asSharedFlow()
 
-    // ---------------------------------------------------------
-    // Active Trip
-    // ---------------------------------------------------------
-
-    private val activeTrip =
-        tripRepository.observeActiveTrip()
-
-    // ---------------------------------------------------------
-    // UI State
-    // ---------------------------------------------------------
+    private val activeTrip = tripRepository.observeActiveTrip()
 
     val uiState: StateFlow<HomeUiState> =
         activeTrip
             .map { trip ->
-
                 val state = trip?.state ?: TripState.Idle
-
                 HomeUiState(
                     statusText = when (state) {
                         is TripState.Idle -> "Ready"
@@ -53,55 +46,91 @@ class HomeViewModel @Inject constructor(
                         is TripState.Completed -> "Trip completed"
                         is TripState.Error -> "Error"
                     },
-
                     isTracking = state is TripState.Active,
-                    isVoiceActive = state is TripState.Active,
+                    // Voice is active whenever the app is ready, not just during a trip
+                    isVoiceActive = true, 
                     isPaused = state is TripState.Paused
                 )
             }
             .stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(5_000),
-                HomeUiState()
+                HomeUiState(isVoiceActive = true)
             )
 
-    // ---------------------------------------------------------
-    // UI Events
-    // ---------------------------------------------------------
-
     fun onEvent(event: HomeEvent) {
-
         when (event) {
-
             HomeEvent.StartTrip ->
                 viewModelScope.launch {
-                    // Start logic belongs wherever trips are created/started.
+                    val allTrips = tripRepository.getAllTrips()
+                    allTrips.filter { it.state != TripState.Completed }.forEach { activeTrip ->
+                        tripRepository.updateTrip(activeTrip.copy(
+                            state = TripState.Completed,
+                            completedAt = System.currentTimeMillis()
+                        ))
+                    }
+
+                    val location = locationProvider.getCurrentLocation()
+                    val timestamp = SimpleDateFormat("MMM dd, HH:mm", Locale.getDefault()).format(Date())
+                    val newTrip = Trip(
+                        name = "Trip $timestamp",
+                        state = TripState.Active,
+                        createdAt = System.currentTimeMillis(),
+                        startedAt = System.currentTimeMillis(),
+                        currentLat = location?.latitude,
+                        currentLng = location?.longitude,
+                        currentLocationName = location?.placeName
+                    )
+                    
+                    val tripId = tripRepository.createTrip(newTrip)
+                    tripRepository.setActiveTrip(tripId)
+                    
+                    if (location != null) {
+                        locationRepository.addLocationPoint(
+                            TripLocation(
+                                tripId = tripId,
+                                latitude = location.latitude,
+                                longitude = location.longitude,
+                                accuracyMeters = 0f,
+                                speedMps = location.speed,
+                                bearing = 0f,
+                                altitudeMeters = null,
+                                timestamp = System.currentTimeMillis()
+                            )
+                        )
+                    }
+                    
+                    _navigation.emit(HomeNavigation.OpenMapScreen(
+                        lat = location?.latitude,
+                        lng = location?.longitude
+                    ))
                 }
 
-            HomeEvent.PauseTrip ->
-                tripSessionController.pauseTrip()
-
-            HomeEvent.ResumeTrip ->
-                tripSessionController.resumeTrip()
-
-            HomeEvent.CompleteTrip ->
-                tripSessionController.stopTrip()
-
-            is HomeEvent.CreateTrip -> {
-                // TODO
+            HomeEvent.PauseTrip -> tripSessionController.pauseTrip()
+            HomeEvent.ResumeTrip -> tripSessionController.resumeTrip()
+            HomeEvent.CompleteTrip -> tripSessionController.stopTrip()
+            HomeEvent.CreateTrip -> {
+                viewModelScope.launch {
+                    _navigation.emit(HomeNavigation.OpenTripsScreen)
+                }
             }
-
-            HomeEvent.ToggleFollowMode -> {
-                // TODO
+            HomeEvent.ShowCurrentLocation -> {
+                viewModelScope.launch {
+                    val location = locationProvider.getCurrentLocation()
+                    _navigation.emit(
+                        HomeNavigation.OpenMapScreen(
+                            lat = location?.latitude,
+                            lng = location?.longitude
+                        )
+                    )
+                }
             }
-
-            is HomeEvent.AddWaypoint -> {
-                // TODO
+            HomeEvent.OpenSettings -> {
+                viewModelScope.launch {
+                    _navigation.emit(HomeNavigation.OpenSettingsScreen)
+                }
             }
-
-            is HomeEvent.RemoveWaypoint -> {
-                // TODO
-            }
+            else -> {}
         }
     }
 }

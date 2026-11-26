@@ -63,10 +63,11 @@ The AI system maintains awareness of:
 
 ## Platform
 
-* Android SDK 35
+* Android SDK 36 (Baklava)
 * Minimum SDK 26
-* Target SDK 34
+* Target SDK 36
 * JVM Target 17
+* Optimized for: Motorola Moto G Stylus (2025)
 
 ## Core Technologies
 
@@ -78,6 +79,7 @@ The AI system maintains awareness of:
 | Persistence          | Room Database                 |
 | Reactive Streams     | Kotlin Flow                   |
 | Async Operations     | Kotlin Coroutines             |
+| Wake-Word Engine     | Picovoice Porcupine           |
 | Speech Recognition   | Android Speech APIs           |
 | Text-to-Speech       | Android TTS                   |
 | Mapping              | Google Maps Compose           |
@@ -95,7 +97,7 @@ TravelCopilot uses:
 
 * MVVM
 * Repository Pattern
-* Service-Oriented Background Processing
+* Service-Oriented Background Processing (START_STICKY)
 * Reactive State Management
 * Single Source of Truth persistence model
 
@@ -129,6 +131,7 @@ Android Platform Services
 * Navigation
 * Voice interaction controls
 * Displaying trip and chat information
+* Runtime permission handling (Location, Audio, Notifications)
 
 ### Primary Components
 
@@ -204,8 +207,7 @@ The context system builds a unified contextual snapshot for AI responses and fut
 The ContextSnapshot model aggregates:
 
 * Active trip metadata
-* Location data
-* Place information
+* Location data and human-readable place information
 * Timing information
 * Driving duration
 * Idle duration
@@ -215,14 +217,13 @@ The ContextSnapshot model aggregates:
 
 ## Context Modules
 
-| Module          | Purpose                          |
-| --------------- | -------------------------------- |
-| LocationContext | GPS and geographic state         |
-| PlaceContext    | Human-readable place information |
-| TimeContext     | Temporal awareness               |
-| SignalContext   | Device and environment signals   |
-| TripContext     | Active trip state                |
-| MemoryContext   | Persistent memory references     |
+| Module          | Purpose                                               |
+| --------------- | ----------------------------------------------------- |
+| LocationContext | GPS, geographic state, and human-readable place info |
+| TimeContext     | Temporal awareness                                    |
+| SignalContext   | Device and environment signals                        |
+| TripContext     | Active trip state                                     |
+| MemoryContext   | Persistent memory references                          |
 
 ## Context Design Goals
 
@@ -248,13 +249,17 @@ Represents a complete travel session.
 
 ### Trip States
 
-| State     | Description                    |
-| --------- | ------------------------------ |
-| CREATED   | Newly initialized trip         |
-| ACTIVE    | Currently driving or traveling |
-| PAUSED    | Temporarily stopped            |
-| COMPLETED | Finished trip                  |
-| IDLE      | No active movement             |
+| State     | Description                                     |
+| --------- | ----------------------------------------------- |
+| Idle      | No active trip session                          |
+| Starting  | Service initializing and hardware warm-up       |
+| Active    | Live tracking and AI assistance active          |
+| Pausing   | Transitioning to paused state                   |
+| Paused    | Movement tracking suspended                     |
+| Resuming  | Restoring active tracking                       |
+| Stopping  | Finalizing logs and closing resources           |
+| Completed | Trip successfully finished and archived         |
+| Error     | Terminal state requiring recovery or user action |
 
 ## State Machine
 
@@ -364,9 +369,11 @@ The voice system enables hands-free interaction.
 ```text
 Microphone
     ↓
-VoiceInputManager
+AudioCaptureManager
     ↓
-Speech Recognition
+WakeWordDetector (Porcupine)
+    ↓
+VoiceInputManager (SpeechRecognizer)
     ↓
 VoiceCommandParser
     ↓
@@ -387,35 +394,33 @@ Audio Output
 
 ## Voice Components
 
-| Component             | Purpose                       |
-| --------------------- | ----------------------------- |
-| VoiceInputManager     | Speech recognition control    |
-| VoiceOutputManager    | Speech output coordination    |
-| SpeechController      | Voice orchestration           |
-| TextToSpeechManager   | Android TTS wrapper           |
-| VoiceListener         | Voice event callbacks         |
-| AudioAmplitudeManager | Audio level monitoring        |
-| VoiceStateHolder      | Reactive voice state tracking |
+| Component             | Purpose                                         |
+| --------------------- | ----------------------------------------------- |
+| AudioCaptureManager   | High-efficiency low-level audio stream provider |
+| WakeWordDetector      | Porcupine engine for "always-on" detection      |
+| VoiceInputManager     | Single-shot speech recognition control          |
+| VoiceOutputManager    | Speech output coordination                      |
+| SpeechController      | Voice orchestration                             |
+| TextToSpeechManager   | Android TTS wrapper                             |
+| VoiceListener         | Voice event callbacks                           |
+| AudioAmplitudeManager | Reactive amplitude monitoring from shared stream |
+| VoiceStateHolder      | Reactive voice state tracking                   |
 
 ## Voice States
 
 The system tracks:
 
 * Idle
-* Listening
+* Listening (Wake-word or Command)
 * Processing
 * Speaking
 * Error
 
-## Future Expansion
+## Functional Implementation
 
-Planned future capabilities:
-
-* Wake-word detection
-* Continuous listening mode
-* Driver-safe interruption handling
-* Noise suppression improvements
-* Voice command shortcuts
+* **Always-On Wake Word:** Uses a dedicated `AudioRecord` loop in `CopilotService` to feed the Porcupine engine.
+* **Driver-Safe Recognition:** Only triggers full speech recognition after the wake-word is confirmed, avoiding OS timeouts and reducing power consumption.
+* **Auto-Resumption:** System automatically resumes background listening after a voice transaction completes.
 
 ---
 
@@ -467,12 +472,17 @@ Central Room database implementation.
 
 ## Entities
 
-| Entity            | Purpose                  |
-| ----------------- | ------------------------ |
-| TripEntity        | Trip persistence         |
-| TripEventEntity   | Event persistence        |
-| ChatMessageEntity | Conversation persistence |
-| MemoryItem        | AI memory persistence    |
+| Entity                | Purpose                            |
+| --------------------- | ---------------------------------- |
+| TripEntity            | Trip persistence                   |
+| TripEventEntity       | Event persistence                  |
+| ChatMessageEntity     | Conversation persistence           |
+| MemoryItem            | AI memory persistence              |
+| TripLocationEntity    | GPS breadcrumb persistence         |
+| WaypointEntity        | Trip-specific waypoint persistence |
+| TripSnapshotEntity    | State snapshot persistence         |
+| TransitionLogEntity   | State machine transition logging    |
+| CatalogWaypointEntity | Shared waypoint catalog            |
 
 ## DAOs
 
@@ -482,14 +492,6 @@ Central Room database implementation.
 | TripEventDao | Event access         |
 | ChatDao      | Chat message access  |
 | MemoryDao    | Memory persistence   |
-
-## Persistence Design Principles
-
-* Reactive Flow-based observation
-* Immutable domain model mapping
-* Offline reliability
-* Local-first persistence
-* Structured event history
 
 ---
 
@@ -527,13 +529,6 @@ Hilt dependency injection is used across the application.
 | LocationModule   | Location services          |
 | SpeechModule     | Voice system provisioning  |
 
-## Goals
-
-* Loose coupling
-* Testability
-* Lifecycle-safe dependencies
-* Clear ownership boundaries
-
 ---
 
 # 14. Navigation Architecture
@@ -541,22 +536,6 @@ Hilt dependency injection is used across the application.
 ## Framework
 
 Jetpack Navigation Compose
-
-## Navigation Components
-
-| Component     | Purpose                  |
-| ------------- | ------------------------ |
-| AppNavigation | Central navigation graph |
-| Routes        | Route definitions        |
-| Screen        | Screen descriptors       |
-| BottomBar     | Primary navigation UI    |
-
-## Navigation Goals
-
-* Predictable screen transitions
-* State preservation
-* Minimal navigation complexity
-* Future deep-link support
 
 ---
 
@@ -568,18 +547,12 @@ The CopilotService is the persistent orchestration layer.
 
 ## Responsibilities
 
+* Continuous wake-word monitoring
 * Voice coordination
 * AI orchestration
 * Background persistence
 * Long-running operations
-* Future proactive monitoring
-
-## Design Goals
-
-* Survive UI lifecycle changes
-* Enable continuous assistant behavior
-* Reduce UI coupling
-* Maintain persistent assistant state
+* Handles onStartCommand with START_STICKY for OS recovery
 
 ---
 
@@ -594,13 +567,6 @@ The application relies heavily on:
 * Compose state observation
 * Immutable UI state
 
-## Benefits
-
-* Predictable UI updates
-* Lifecycle-aware observation
-* Simplified concurrency
-* Reduced state inconsistency
-
 ---
 
 # 17. Security and Privacy
@@ -609,53 +575,17 @@ The application relies heavily on:
 
 TravelCopilot prioritizes local user ownership of data.
 
-## Current Security Model
-
-* Local-only persistence
-* No required cloud dependency
-* Minimal external data sharing
-* Android permission-based access
-
-## Sensitive Data Types
-
-* Location history
-* Voice interaction data
-* Trip logs
-* Conversation history
-* Memory context
-
-## Future Security Enhancements
-
-* Encrypted local database
-* Secure export system
-* Optional encrypted cloud sync
-
 ---
 
 # 18. Performance Requirements
 
 ## General Requirements
 
-### Startup
-
-* Cold startup should remain responsive
-* Database initialization should not block UI
-
 ### Voice Interaction
 
-* Low-latency voice feedback
+* Low-latency wake-word detection (Porcupine)
 * Fast speech recognition recovery
 * Minimal audio interruption
-
-### Database
-
-* All database operations asynchronous
-* Flow-based observation preferred
-
-### Battery Usage
-
-* Efficient background service behavior
-* Location updates optimized for travel context
 
 ---
 
@@ -663,20 +593,10 @@ TravelCopilot prioritizes local user ownership of data.
 
 ## Requirements
 
-* Recover from process death
+* Recover from process death (START_STICKY service)
 * Maintain trip integrity
-* Avoid event duplication
 * Preserve conversation history
-* Handle offline operation gracefully
-
-## Failure Recovery
-
-The system should:
-
-* Resume active trips
-* Restore voice state safely
-* Rebuild context snapshots
-* Recover repositories automatically
+* Background service manages hardware resources (Mic) safely
 
 ---
 
@@ -695,15 +615,10 @@ The system should:
 * ContextSnapshot architecture
 * Persistent conversation model
 * Voice-first interaction strategy
-* Background CopilotService orchestration
-
-### Deferred Future Decisions
-
-* Cloud synchronization provider
-* AI model provider abstraction
-* Navigation engine integration
-* Wake-word engine selection
-* Cross-platform support
+* Picovoice Porcupine as Wake-Word engine
+* Single-shot SpeechRecognizer command processing
+* Background CopilotService orchestration (Android 16 / API 36 Target)
+* Motorola Moto G Stylus (2025) hardware target
 
 ---
 
@@ -715,33 +630,6 @@ The system should:
 * Daily travel summaries
 * Intelligent journaling
 * Memory reinforcement
-* Emotional tone adaptation
-
-## Navigation Enhancements
-
-* Turn-by-turn integration
-* Route replay
-* Smart rerouting awareness
-* Traffic/context interpretation
-
-## Analytics
-
-* Driving duration tracking
-* Stop analytics
-* Fuel and cost tracking
-* Fatigue indicators
-
-## Mapping
-
-* Full route visualization
-* Timeline map replay
-* Trip heatmaps
-
-## Sync
-
-* Optional cloud backup
-* Multi-device continuity
-* Exportable trip archives
 
 ---
 
@@ -751,40 +639,10 @@ The system should:
 
 1. Finalize trip state transitions
 2. Stabilize CopilotService lifecycle
-3. Harden voice interaction pipeline
-4. Improve persistence recovery logic
-5. Finalize ContextSnapshot contract
-6. Consolidate event taxonomy
-7. Finalize repository boundaries
-
-## UX Priorities
-
-1. Trip detail refinement
-2. Improved timeline visualization
-3. Voice interaction feedback polish
-4. Better driving-safe UI states
-
----
-
-# 23. Suggested Future Refactor Targets
-
-## Potential Future Improvements
-
-### Engine Isolation
-
-Move AI orchestration into a dedicated module.
-
-### Unified Event Bus
-
-Expand CopilotEventBus into a centralized reactive event architecture.
-
-### Repository Consolidation
-
-Standardize repository interfaces and transaction boundaries.
-
-### Service Isolation
-
-Separate voice and AI orchestration responsibilities.
+3. Improve persistence recovery logic
+4. Finalize ContextSnapshot contract
+5. Consolidate event taxonomy
+6. Finalize repository boundaries
 
 ---
 
@@ -792,14 +650,4 @@ Separate voice and AI orchestration responsibilities.
 
 TravelCopilot is defined as:
 
-> An offline-first AI travel companion for Android that combines trip management, contextual awareness, persistent memory, voice interaction, and conversational assistance into a unified road-trip operating system.
-
-The system architecture is now considered stable enough for:
-
-* Feature completion
-* Reliability hardening
-* UX refinement
-* AI behavior enhancement
-* Long-term maintainability work
-
-Major foundational architectural rewrites should be avoided unless required for reliability or scalability.
+> An offline-first AI travel companion for Android that combines trip management, contextual awareness, persistent memory, voice interaction (via Porcupine wake-word), and conversational assistance into a unified road-trip operating system.

@@ -1,6 +1,7 @@
 package com.example.travelcopilot.infra.location
 
 import android.location.Location
+import android.util.Log
 import com.example.travelcopilot.data.repository.LocationRepository
 import com.example.travelcopilot.domain.model.TripLocation
 import kotlinx.coroutines.*
@@ -36,25 +37,27 @@ class TripLocationRecorder @Inject constructor(
     // =========================================================
 
     fun startRecording(tripId: Long) {
-
+        Log.i("TripFlow", "TripLocationRecorder:startRecording")
         if (recordingJob != null && activeTripId == tripId) return
 
         stopRecording()
 
         activeTripId = tripId
 
-        locationTracker.startTracking()
-
+        // 🚀 Fix: Start collecting BEFORE triggering hardware tracking 
+        // to avoid missing the first emitted location point.
         recordingJob = scope.launch {
-
+            Log.i("TripFlow", "Recorder | Session: Beginning collection for trip $tripId")
             locationTracker.locationStream
                 .collect { location ->
-
+                    Log.i("TripFlow", "Recorder | Sensor: Received new location for trip $tripId: ${location.latitude}, ${location.longitude}")
                     _locationStream.tryEmit(location)
 
                     persist(tripId, location)
                 }
         }
+
+        locationTracker.startTracking()
     }
 
     // =========================================================
@@ -62,7 +65,7 @@ class TripLocationRecorder @Inject constructor(
     // =========================================================
 
     fun stopRecording() {
-
+        Log.i("TripFlow", "Recorder | Session: Stopping collection for trip $activeTripId")
         recordingJob?.cancel()
         recordingJob = null
 
@@ -79,7 +82,7 @@ class TripLocationRecorder @Inject constructor(
         tripId: Long,
         location: Location
     ) {
-
+        Log.i("TripFlow", "Persistence | DB: Saving location for trip $tripId to database")
         val entity = TripLocation(
             tripId = tripId,
             latitude = location.latitude,

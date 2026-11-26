@@ -5,6 +5,7 @@ import android.location.Address
 import android.location.Geocoder
 import android.os.Build
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.Locale
 import kotlin.coroutines.resume
 
 class LocationHelper(context: Context) {
@@ -57,8 +58,10 @@ class LocationHelper(context: Context) {
         latitude: Double,
         longitude: Double
     ): String? {
-        return getAddressInternal(latitude, longitude)
-            ?.getAddressLine(0)
+        val address = getAddressInternal(latitude, longitude)
+        val addrLine = address?.getAddressLine(0)
+        val coords = String.format(Locale.US, "[%.4f, %.4f]", latitude, longitude)
+        return if (addrLine != null) "$addrLine $coords" else coords
     }
 
     suspend fun getCity(
@@ -95,8 +98,11 @@ class LocationHelper(context: Context) {
         val state = address?.adminArea
         val country = address?.countryName
 
-        return listOfNotNull(city, state, country)
+        val name = listOfNotNull(city, state, country)
             .joinToString(", ")
-            .ifEmpty { "Unknown location" }
+        
+        val coords = String.format(Locale.US, "[%.4f, %.4f]", latitude, longitude)
+
+        return if (name.isNotEmpty()) "$name $coords" else coords
     }
 }

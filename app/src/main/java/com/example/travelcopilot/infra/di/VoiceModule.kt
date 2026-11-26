@@ -1,33 +1,21 @@
 package com.example.travelcopilot.infra.di
 
-import android.content.Context
-import android.speech.tts.TextToSpeech
+import com.example.travelcopilot.domain.voice.IVoiceSessionManager
+import com.example.travelcopilot.infra.voice.VoiceSessionManager
+import dagger.Binds
 import dagger.Module
-import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
-import java.util.Locale
 import javax.inject.Singleton
+
 
 @Module
 @InstallIn(SingletonComponent::class)
-object VoiceModule {
+abstract class VoiceBindingModule {
 
-    // =========================================================
-    // TEXT TO SPEECH (ONLY THING NEEDED HERE)
-    // =========================================================
-
-    @Provides
+    @Binds
     @Singleton
-    fun provideTextToSpeech(
-        @ApplicationContext context: Context
-    ): TextToSpeech {
-
-        return TextToSpeech(context) { status ->
-            // no-op init callback
-        }.apply {
-            language = Locale.US
-        }
-    }
+    abstract fun bindVoiceSessionManager(
+        manager: VoiceSessionManager
+    ): IVoiceSessionManager
 }

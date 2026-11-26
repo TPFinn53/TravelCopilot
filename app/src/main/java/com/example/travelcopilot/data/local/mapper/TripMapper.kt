@@ -53,7 +53,11 @@ fun TripEntity.toDomain(): Trip {
 
         totalDistanceMeters = totalDistanceMeters.toDouble(),
         driveTimeMs = driveTimeMs,
-        idleTimeMs = idleTimeMs
+        idleTimeMs = idleTimeMs,
+
+        currentLat = currentLat,
+        currentLng = currentLng,
+        currentLocationName = currentLocationName
     )
 }
 
@@ -106,6 +110,10 @@ fun Trip.toEntity(): TripEntity {
 
         driveTimeMs = driveTimeMs,
 
-        idleTimeMs = idleTimeMs
+        idleTimeMs = idleTimeMs,
+
+        currentLat = currentLat,
+        currentLng = currentLng,
+        currentLocationName = currentLocationName
     )
 }
