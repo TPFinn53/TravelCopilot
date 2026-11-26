@@ -1,0 +1,5 @@
+Nova Scotia
+Location	Address	Phone	Status
+Halifax, NS	6140 Quinpool Rd	(902) 797-0406	Open
+Halifax, NS	1333 South Park Street	(902) 332-0107	Open
+Halifax, NS	1660 Hollis St., Suite HS-1		Opening Soon
