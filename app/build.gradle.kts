@@ -95,8 +95,11 @@ dependencies {
     implementation(libs.timber)
     implementation(libs.picovoice.porcupine)
 
-    // Sherpa-ONNX Android library
+    // Sherpa-ONNX neural speech synthesis and wake word
     implementation(files("libs/sherpa-onnx-2.0.2.aar"))
+
+    // Offline phonemization for KittenTTS
+    implementation("com.github.csukuangfj.piper-phonemize:piper-phonemize:v1.5.9")
 
     implementation(libs.androidx.car.app)
 

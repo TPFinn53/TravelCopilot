@@ -13,3 +13,10 @@
 .externalNativeBuild
 .cxx
 local.properties
+
+# Kokoro neural TTS model assets
+/app/src/main/assets/kokoro-int8-multi-lang-v1_1/
+
+# kitten neural TTS model assets
+/app/src/main/assets/kitten-mini-en-v0_8/
+/app/src/main/assets/kitten-nano-en-v0_8-int8/

@@ -17,6 +17,17 @@ import java.util.Locale
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.github.csukuangfj.piper.phonemize.piperPhonemizeInitialize
+import com.github.csukuangfj.piper.phonemize.piperPhonemizeText
+import kotlin.concurrent.thread
+
+import com.k2fsa.sherpa.onnx.OfflineTts
+import com.k2fsa.sherpa.onnx.OfflineTtsConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
+import com.k2fsa.sherpa.onnx.OfflineTtsKittenModelConfig
+import com.k2fsa.sherpa.onnx.GenerationConfig
+
+import java.io.File
 
 private const val TAG = "OfflineTTS"
 
@@ -47,6 +58,179 @@ class VoiceOutputManager @Inject constructor(
     init {
         mainHandler.post {
             initializeTts()
+        }
+        testKittenTts()
+    }
+    private fun testKittenTts() {
+        thread(name = "KittenTest") {
+
+            var neuralTts: OfflineTts? = null
+
+            try {
+                Log.i("KittenTest", "Initializing Piper")
+
+                val piperStart = System.nanoTime()
+
+                val initResult =
+                    piperPhonemizeInitialize(context)
+
+                check(initResult > 0) {
+                    "Piper initialization failed: $initResult"
+                }
+
+                Log.i(
+                    "KittenTest",
+                    "Piper initialization: " +
+                            "${(System.nanoTime() - piperStart) / 1e6} ms"
+                )
+
+                val modelDir = "kitten-mini-en-v0_8"
+
+                val config = OfflineTtsConfig(
+                    model = OfflineTtsModelConfig(
+                        kitten = OfflineTtsKittenModelConfig(
+                            model = "$modelDir/model.onnx",
+                            voices = "$modelDir/voices.bin",
+                            tokens = "$modelDir/tokens.txt"
+                        ),
+                        numThreads = 3,
+                        provider = "cpu",
+                        debug = false
+                    ),
+                    maxNumSentences = 1
+                )
+
+                Log.i("KittenTest", "Initializing KittenTTS")
+
+                val modelStart = System.nanoTime()
+
+                val engine = OfflineTts(
+                    assetManager = context.assets,
+                    config = config
+                )
+
+                neuralTts = engine
+
+                Log.i(
+                    "KittenTest",
+                    "Model initialization: " +
+                            "${(System.nanoTime() - modelStart) / 1e6} ms"
+                )
+
+                Log.i(
+                    "KittenTest",
+                    "Sample rate: ${engine.sampleRate()}"
+                )
+
+                Log.i(
+                    "KittenTest",
+                    "Speakers: ${engine.numSpeakers()}"
+                )
+
+                val phrases = listOf(
+                    "Hello. I am Scout, your personal road trip companion. Where would you like to go today?",
+                    "It is four fifty-three PM.",
+                    "You have no active trip.",
+                    "Where would you like to go?",
+                    "Would you like me to find a place to stay tonight?",
+                    "I found three interesting places you might enjoy visiting.",
+                    "I'm sorry. I didn't understand your request. Could you repeat that?",
+                    "Your destination has been saved. Let me know when you're ready to leave."
+                )
+
+                phrases.forEachIndexed { index, text ->
+
+                    val totalStart = System.nanoTime()
+
+                    val result = piperPhonemizeText(
+                        text,
+                        "en-us"
+                    ) ?: error("Phonemization failed")
+
+                    val phonemes = try {
+                        Array(result.numSentences) { sentence ->
+                            result.getPhonemes(sentence)
+                        }
+                    } finally {
+                        result.close()
+                    }
+
+                    val phonemeTime =
+                        (System.nanoTime() - totalStart) / 1e6
+
+                    check(phonemes.isNotEmpty()) {
+                        "No phonemes generated"
+                    }
+                    Log.i(
+                        "KittenTest",
+                        "Phoneme sentence count: ${phonemes.size}"
+                    )
+
+                    phonemes.forEachIndexed { index, sentence ->
+                        Log.i(
+                            "KittenTest",
+                            "Sentence ${index + 1}: ${sentence.size} phonemes"
+                        )
+                    }
+
+                    val generationConfig = GenerationConfig().apply {
+                        sid = 4
+                        speed = 0.90f
+                        silenceScale = 1.10f
+                        phonemeCodepoints = phonemes
+                    }
+
+                    val generationStart = System.nanoTime()
+
+                    val audio = engine.generateWithConfig(
+                        "",
+                        generationConfig
+                    )
+                    val generationTime =
+                        (System.nanoTime() - generationStart) / 1e9
+
+                    val totalTime =
+                        (System.nanoTime() - totalStart) / 1e9
+
+                    check(
+                        audio.samples.isNotEmpty() &&
+                                audio.sampleRate > 0
+                    ) {
+                        "No audio generated"
+                    }
+
+                    val audioDuration =
+                        audio.samples.size.toDouble() /
+                                audio.sampleRate
+
+                    val rtf = generationTime / audioDuration
+
+                    val outputFile = File(
+                        context.filesDir,
+                        "kitten_test_${index + 1}.wav"
+                    )
+
+                    val saved = audio.save(outputFile.absolutePath)
+
+                    Log.i("KittenTest", "--------------------")
+                    Log.i("KittenTest", "Text: $text")
+                    Log.i("KittenTest", "Phonemization: $phonemeTime ms")
+                    Log.i("KittenTest", "Generation: $generationTime sec")
+                    Log.i("KittenTest", "Total: $totalTime sec")
+                    Log.i("KittenTest", "Audio duration: $audioDuration sec")
+                    Log.i("KittenTest", "RTF: $rtf")
+                    Log.i("KittenTest", "Saved: $saved")
+                    Log.i("KittenTest", "File: ${outputFile.absolutePath}")
+                    Log.i("KittenTest", "Speaker ID: ${generationConfig.sid}")
+                }
+
+                Log.i("KittenTest", "All synthesis tests completed")
+
+            } catch (e: Throwable) {
+                Log.e("KittenTest", "KittenTTS test failed", e)
+            } finally {
+                neuralTts?.release()
+            }
         }
     }
 
