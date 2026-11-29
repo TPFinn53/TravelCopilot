@@ -19,6 +19,7 @@ import kotlinx.coroutines.sync.withLock
 import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.resume
 
 @Singleton
 class VoiceSessionManager @Inject constructor(
@@ -34,6 +35,9 @@ class VoiceSessionManager @Inject constructor(
     private var isActive = false
     private var isPaused = false
     private var recognitionInProgress = false
+    private var conversationInProgress = false
+    private var conversationCounter = 0L
+    private var activeConversationId: Long? = null
     private var generation = 0
     private var shutdownRequested = false
     override var onSpeechRecognized: ((String) -> Unit)? = null
@@ -42,7 +46,7 @@ class VoiceSessionManager @Inject constructor(
         Log.i("TravelCopilotVoice", "VoiceSessionManager: Initialized")
         scope.launch {
             wakeWordDetector.wakeWordDetected.collect {
-                if (!isActive || isPaused || recognitionInProgress || shutdownRequested) return@collect
+                if (!isActive || isPaused || recognitionInProgress || conversationInProgress || shutdownRequested) return@collect
                 recognitionInProgress = true
                 val token = generation
                 launch { handleWakeWordDetected(token) }
@@ -91,28 +95,55 @@ class VoiceSessionManager @Inject constructor(
     private suspend fun finishRecognition(token: Int, text: String?, error: Int?) {
         transitionMutex.withLock {
             if (!sessionValid(token) || !recognitionInProgress) return@withLock
-            try {
-                if (text != null) {
-                    Log.i("TravelCopilotVoice", "Recognition SUCCESS: \"$text\"")
+            recognitionInProgress = false
+            if (!text.isNullOrBlank()) {
+                Log.i("TravelCopilotVoice", "Recognition SUCCESS: \"$text\"")
+                val callback = onSpeechRecognized
+                if (callback != null) {
+                    conversationInProgress = true
+                    activeConversationId = ++conversationCounter
                     voiceStateHolder.setState(VoiceState.PROCESSING)
                     try {
-                        onSpeechRecognized?.invoke(text)
+                        Log.i("TravelCopilotVoice", "Microphone suspended for conversation")
+                        callback.invoke(text)
+                        return@withLock
                     } catch (e: Exception) {
-                        Timber.e(e, "VoiceSessionManager: command callback failed")
+                        conversationInProgress = false
+                        activeConversationId = null
+                        if (e is CancellationException) throw e
+                        Timber.e(e, "Command callback failed")
                     }
-                } else {
-                    Log.i("TravelCopilotVoice", "Recognition ERROR or SILENCE (code: $error)")
                 }
-                // VoiceInputManager has destroyed its recognizer before invoking callbacks.
-                // No fixed delay is required for native AudioRecord cleanup.
-                if (sessionValid(token)) {
+            } else {
+                Log.i("TravelCopilotVoice", "Recognition ERROR or SILENCE (code: $error)")
+            }
+            if (sessionValid(token)) {
+                voiceStateHolder.setState(VoiceState.IDLE)
+                audioCaptureManager.startCaptureAndAwait()
+            }
+        }
+    }
+
+    fun currentConversationId(): Long? = activeConversationId
+
+    fun isConversationCurrent(conversationId: Long): Boolean =
+        isActive && !isPaused && !shutdownRequested &&
+                conversationInProgress && activeConversationId == conversationId
+
+    fun completeConversation(conversationId: Long) {
+        scope.launch {
+            transitionMutex.withLock {
+                if (!isConversationCurrent(conversationId)) return@withLock
+                conversationInProgress = false
+                activeConversationId = null
+                voiceStateHolder.setState(VoiceState.IDLE)
+                try {
                     audioCaptureManager.startCaptureAndAwait()
-                    if (voiceStateHolder.state.value == VoiceState.PROCESSING || text == null) {
-                        voiceStateHolder.setState(VoiceState.IDLE)
-                    }
+                    Log.i("TravelCopilotVoice", "Conversation completed - microphone resumed")
+                } catch (e: Exception) {
+                    if (e is CancellationException) throw e
+                    Timber.e(e, "Failed to resume microphone")
                 }
-            } finally {
-                recognitionInProgress = false
             }
         }
     }
@@ -142,7 +173,7 @@ class VoiceSessionManager @Inject constructor(
         val token = generation
         scope.launch {
             transitionMutex.withLock {
-                if (sessionValid(token) && !recognitionInProgress) {
+                if (sessionValid(token) && !recognitionInProgress && !conversationInProgress) {
                     audioCaptureManager.startCaptureAndAwait()
                 }
             }
@@ -155,6 +186,9 @@ class VoiceSessionManager @Inject constructor(
         isPaused = false
         ++generation
         recognitionInProgress = false
+        conversationInProgress = false
+        activeConversationId = null
+        voiceOutputManager.stop()
         voiceInputManager.stopListening()
         voiceStateHolder.setState(VoiceState.IDLE)
         scope.launch {
@@ -167,6 +201,9 @@ class VoiceSessionManager @Inject constructor(
         isPaused = true
         ++generation
         recognitionInProgress = false
+        conversationInProgress = false
+        activeConversationId = null
+        voiceOutputManager.stop()
         voiceInputManager.stopListening()
         scope.launch {
             transitionMutex.withLock { audioCaptureManager.stopCaptureAndAwait() }
@@ -178,12 +215,27 @@ class VoiceSessionManager @Inject constructor(
         voiceOutputManager.speak(text)
     }
 
+    suspend fun speakAndAwait(text: String, conversationId: Long): Boolean {
+        if (!isConversationCurrent(conversationId)) return false
+        return suspendCancellableCoroutine { continuation ->
+            continuation.invokeOnCancellation {
+                voiceOutputManager.stop()
+            }
+            voiceOutputManager.speak(text) { success ->
+                if (continuation.isActive) continuation.resume(success)
+            }
+        }
+    }
+
     fun shutdown() {
         if (shutdownRequested) return
         shutdownRequested = true
         isActive = false
         ++generation
         recognitionInProgress = false
+        conversationInProgress = false
+        activeConversationId = null
+        voiceOutputManager.stop()
         voiceInputManager.destroy()
         voiceStateHolder.setState(VoiceState.IDLE)
         scope.launch {

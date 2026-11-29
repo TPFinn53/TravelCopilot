@@ -36,7 +36,7 @@ class CopilotService : Service() {
 
     @Inject
     lateinit var audioAmplitudeManager: AudioAmplitudeManager
-    
+
     @Inject
     lateinit var proactiveManager: ProactiveManager
 
@@ -65,7 +65,7 @@ class CopilotService : Service() {
         }
 
         sessionController.bindIfNeeded()
-        
+
         // Attempt to start voice system immediately if permissions allow
         checkAndEnableVoiceSystem()
     }
@@ -112,7 +112,7 @@ class CopilotService : Service() {
 
     private fun checkAndEnableVoiceSystem() {
         val hasMicPermission = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        
+
         if (!isVoiceSystemActive && hasMicPermission) {
             Log.i("TravelCopilotVoice", "CopilotService: Activating voice system components...")
             voiceSessionManager.startListening()
@@ -126,27 +126,38 @@ class CopilotService : Service() {
     }
 
     private fun handleUserVoiceInput(text: String) {
+        val conversationId = voiceSessionManager.currentConversationId() ?: return
         serviceScope.launch {
-            conversationManager.processUserInput(text, isVoice = true).collect { event ->
-                handleCopilotEvent(event)
+            try {
+                conversationManager.processUserInput(text, isVoice = true).collect { event ->
+                    if (!voiceSessionManager.isConversationCurrent(conversationId)) {
+                        throw CancellationException("Conversation no longer active")
+                    }
+                    handleCopilotEvent(event, conversationId)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                Timber.e(e, "Voice conversation failed")
+            } finally {
+                voiceSessionManager.completeConversation(conversationId)
             }
         }
     }
 
-    private fun handleCopilotEvent(event: CopilotEvent) {
+    private suspend fun handleCopilotEvent(event: CopilotEvent, conversationId: Long) {
         when (event) {
             is CopilotEvent.NavigateTo -> {
-                serviceScope.launch {
-                    navigationCoordinator.navigateToSearch(event.destination)
-                }
+                navigationCoordinator.navigateToSearch(event.destination)
             }
             is CopilotEvent.Speak -> {
                 Log.i("TravelCopilotVoice", "CopilotService: AI is responding: \"${event.text}\"")
-                voiceSessionManager.speak(event.text)
+                val success = voiceSessionManager.speakAndAwait(event.text, conversationId)
+                if (!success) {
+                    Log.w("TravelCopilotVoice", "Speech playback did not complete successfully")
+                }
             }
-            is CopilotEvent.TripAction -> {
-                handleTripLifecycleAction(event.type)
-            }
+            is CopilotEvent.TripAction -> handleTripLifecycleAction(event.type)
             else -> {}
         }
     }
@@ -163,12 +174,14 @@ class CopilotService : Service() {
 
     override fun onDestroy() {
         Log.i("TravelCopilotVoice", "CopilotService: onDestroy() called")
+        voiceSessionManager.onSpeechRecognized = null
         if (isVoiceSystemActive) {
             voiceSessionManager.stopListening()
             audioAmplitudeManager.stop()
+            isVoiceSystemActive = false
         }
-        proactiveManager.stopMonitoring()
         serviceScope.cancel()
+        proactiveManager.stopMonitoring()
         super.onDestroy()
     }
 

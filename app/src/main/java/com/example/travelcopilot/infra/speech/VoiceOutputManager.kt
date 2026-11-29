@@ -19,14 +19,16 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import com.github.csukuangfj.piper.phonemize.piperPhonemizeInitialize
 import com.github.csukuangfj.piper.phonemize.piperPhonemizeText
-import kotlin.concurrent.thread
 
 import com.k2fsa.sherpa.onnx.OfflineTts
 import com.k2fsa.sherpa.onnx.OfflineTtsConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsModelConfig
 import com.k2fsa.sherpa.onnx.OfflineTtsKittenModelConfig
 import com.k2fsa.sherpa.onnx.GenerationConfig
+import com.k2fsa.sherpa.onnx.GeneratedAudio
 
+import java.util.concurrent.Executors
+import android.media.MediaPlayer
 import java.io.File
 
 private const val TAG = "OfflineTTS"
@@ -39,11 +41,39 @@ class VoiceOutputManager @Inject constructor(
 ) {
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val neuralExecutor =
+        Executors.newSingleThreadExecutor { runnable ->
+            Thread(runnable, "ScoutNeuralTTS")
+        }
 
+    // Access the native model only from neuralExecutor.
+    private var neuralTts: OfflineTts? = null
+
+    @Volatile
+    private var neuralReady = false
+
+    @Volatile
+    private var neuralInitializationFinished = false
+
+    private companion object {
+        const val MODEL_DIR = "kitten-mini-en-v0_8"
+        const val SPEAKER_ID = 4
+        const val SPEECH_SPEED = 0.90f
+        const val SILENCE_SCALE = 1.10f
+        const val NUM_THREADS = 3
+        const val SAMPLE_RATE = 24000
+        const val LEADING_SILENCE_MS = 250
+        const val TRAILING_SILENCE_MS = 500
+        const val LANGUAGE = "en-us"
+        const val NEURAL_TAG = "ScoutNeuralTTS"
+    }
     private var tts: TextToSpeech? = null
     private var isReady = false
     private var offlineVoice: Voice? = null
     private var pendingText: String? = null
+    @Volatile private var requestId = 0L
+    private var completion: ((Boolean) -> Unit)? = null
+    private var busy = false
     private var initializationFinished = false
 
     private var focusRequest: AudioFocusRequest? = null
@@ -55,183 +85,228 @@ class VoiceOutputManager @Inject constructor(
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build()
 
+    private var neuralPlayer: MediaPlayer? = null
+    private var neuralPlaybackFile: File? = null
+
     init {
         mainHandler.post {
             initializeTts()
         }
-        testKittenTts()
-    }
-    private fun testKittenTts() {
-        thread(name = "KittenTest") {
 
-            var neuralTts: OfflineTts? = null
-
-            try {
-                Log.i("KittenTest", "Initializing Piper")
-
-                val piperStart = System.nanoTime()
-
-                val initResult =
-                    piperPhonemizeInitialize(context)
-
-                check(initResult > 0) {
-                    "Piper initialization failed: $initResult"
-                }
-
-                Log.i(
-                    "KittenTest",
-                    "Piper initialization: " +
-                            "${(System.nanoTime() - piperStart) / 1e6} ms"
-                )
-
-                val modelDir = "kitten-mini-en-v0_8"
-
-                val config = OfflineTtsConfig(
-                    model = OfflineTtsModelConfig(
-                        kitten = OfflineTtsKittenModelConfig(
-                            model = "$modelDir/model.onnx",
-                            voices = "$modelDir/voices.bin",
-                            tokens = "$modelDir/tokens.txt"
-                        ),
-                        numThreads = 3,
-                        provider = "cpu",
-                        debug = false
-                    ),
-                    maxNumSentences = 1
-                )
-
-                Log.i("KittenTest", "Initializing KittenTTS")
-
-                val modelStart = System.nanoTime()
-
-                val engine = OfflineTts(
-                    assetManager = context.assets,
-                    config = config
-                )
-
-                neuralTts = engine
-
-                Log.i(
-                    "KittenTest",
-                    "Model initialization: " +
-                            "${(System.nanoTime() - modelStart) / 1e6} ms"
-                )
-
-                Log.i(
-                    "KittenTest",
-                    "Sample rate: ${engine.sampleRate()}"
-                )
-
-                Log.i(
-                    "KittenTest",
-                    "Speakers: ${engine.numSpeakers()}"
-                )
-
-                val phrases = listOf(
-                    "Hello. I am Scout, your personal road trip companion. Where would you like to go today?",
-                    "It is four fifty-three PM.",
-                    "You have no active trip.",
-                    "Where would you like to go?",
-                    "Would you like me to find a place to stay tonight?",
-                    "I found three interesting places you might enjoy visiting.",
-                    "I'm sorry. I didn't understand your request. Could you repeat that?",
-                    "Your destination has been saved. Let me know when you're ready to leave."
-                )
-
-                phrases.forEachIndexed { index, text ->
-
-                    val totalStart = System.nanoTime()
-
-                    val result = piperPhonemizeText(
-                        text,
-                        "en-us"
-                    ) ?: error("Phonemization failed")
-
-                    val phonemes = try {
-                        Array(result.numSentences) { sentence ->
-                            result.getPhonemes(sentence)
-                        }
-                    } finally {
-                        result.close()
-                    }
-
-                    val phonemeTime =
-                        (System.nanoTime() - totalStart) / 1e6
-
-                    check(phonemes.isNotEmpty()) {
-                        "No phonemes generated"
-                    }
-                    Log.i(
-                        "KittenTest",
-                        "Phoneme sentence count: ${phonemes.size}"
-                    )
-
-                    phonemes.forEachIndexed { index, sentence ->
-                        Log.i(
-                            "KittenTest",
-                            "Sentence ${index + 1}: ${sentence.size} phonemes"
-                        )
-                    }
-
-                    val generationConfig = GenerationConfig().apply {
-                        sid = 4
-                        speed = 0.90f
-                        silenceScale = 1.10f
-                        phonemeCodepoints = phonemes
-                    }
-
-                    val generationStart = System.nanoTime()
-
-                    val audio = engine.generateWithConfig(
-                        "",
-                        generationConfig
-                    )
-                    val generationTime =
-                        (System.nanoTime() - generationStart) / 1e9
-
-                    val totalTime =
-                        (System.nanoTime() - totalStart) / 1e9
-
-                    check(
-                        audio.samples.isNotEmpty() &&
-                                audio.sampleRate > 0
-                    ) {
-                        "No audio generated"
-                    }
-
-                    val audioDuration =
-                        audio.samples.size.toDouble() /
-                                audio.sampleRate
-
-                    val rtf = generationTime / audioDuration
-
-                    val outputFile = File(
-                        context.filesDir,
-                        "kitten_test_${index + 1}.wav"
-                    )
-
-                    val saved = audio.save(outputFile.absolutePath)
-
-                    Log.i("KittenTest", "--------------------")
-                    Log.i("KittenTest", "Text: $text")
-                    Log.i("KittenTest", "Phonemization: $phonemeTime ms")
-                    Log.i("KittenTest", "Generation: $generationTime sec")
-                    Log.i("KittenTest", "Total: $totalTime sec")
-                    Log.i("KittenTest", "Audio duration: $audioDuration sec")
-                    Log.i("KittenTest", "RTF: $rtf")
-                    Log.i("KittenTest", "Saved: $saved")
-                    Log.i("KittenTest", "File: ${outputFile.absolutePath}")
-                    Log.i("KittenTest", "Speaker ID: ${generationConfig.sid}")
-                }
-
-                Log.i("KittenTest", "All synthesis tests completed")
-
-            } catch (e: Throwable) {
-                Log.e("KittenTest", "KittenTTS test failed", e)
-            } finally {
-                neuralTts?.release()
-            }
+        neuralExecutor.execute {
+            initializeNeuralTts()
         }
+    }
+    private fun initializeNeuralTts() {
+        val startTime = System.nanoTime()
+
+        try {
+            Log.i(NEURAL_TAG, "Initializing Piper phonemizer")
+
+            val piperResult =
+                piperPhonemizeInitialize(context)
+
+            check(piperResult > 0) {
+                "Piper initialization failed: $piperResult"
+            }
+
+            Log.i(NEURAL_TAG, "Piper initialized")
+
+            val config = OfflineTtsConfig(
+                model = OfflineTtsModelConfig(
+                    kitten = OfflineTtsKittenModelConfig(
+                        model = "$MODEL_DIR/model.onnx",
+                        voices = "$MODEL_DIR/voices.bin",
+                        tokens = "$MODEL_DIR/tokens.txt"
+                    ),
+                    numThreads = NUM_THREADS,
+                    provider = "cpu",
+                    debug = false
+                ),
+                maxNumSentences = 1
+            )
+
+            Log.i(NEURAL_TAG, "Loading KittenTTS Mini")
+
+            val engine = OfflineTts(
+                assetManager = context.assets,
+                config = config
+            )
+
+            neuralTts = engine
+
+            check(engine.sampleRate() == SAMPLE_RATE) {
+                "Unexpected sample rate: ${engine.sampleRate()}"
+            }
+
+            check(SPEAKER_ID in 0 until engine.numSpeakers()) {
+                "Invalid speaker ID: $SPEAKER_ID"
+            }
+
+            neuralReady = true
+
+            val elapsed =
+                (System.nanoTime() - startTime) / 1e6
+
+            Log.i(NEURAL_TAG, "Neural TTS READY")
+            Log.i(NEURAL_TAG, "Initialization: $elapsed ms")
+            Log.i(NEURAL_TAG, "Sample rate: ${engine.sampleRate()}")
+            Log.i(NEURAL_TAG, "Available speakers: ${engine.numSpeakers()}")
+            Log.i(NEURAL_TAG, "Selected speaker: $SPEAKER_ID")
+            Log.i(NEURAL_TAG, "Speech speed: $SPEECH_SPEED")
+            Log.i(NEURAL_TAG, "Silence scale: $SILENCE_SCALE")
+            Log.i(NEURAL_TAG, "CPU threads: $NUM_THREADS")
+            Log.i(NEURAL_TAG, "Model retained in memory")
+
+        } catch (e: Exception) {
+            neuralReady = false
+
+            Log.e(
+                NEURAL_TAG,
+                "Neural TTS initialization failed",
+                e
+            )
+
+            releaseNeuralTts()
+
+        } catch (e: LinkageError) {
+            neuralReady = false
+
+            Log.e(
+                NEURAL_TAG,
+                "Neural native library unavailable",
+                e
+            )
+
+            releaseNeuralTts()
+
+        } finally {
+            neuralInitializationFinished = true
+        }
+    }
+
+    private fun releaseNeuralTts() {
+        neuralReady = false
+
+        val engine = neuralTts
+        neuralTts = null
+
+        try {
+            engine?.release()
+        } catch (e: Exception) {
+            Log.e(NEURAL_TAG, "Neural model release failed", e)
+        } catch (e: LinkageError) {
+            Log.e(NEURAL_TAG, "Native release unavailable", e)
+        }
+    }
+    private fun synthesize(text: String, id: Long) {
+        neuralExecutor.execute {
+            if (id != requestId) return@execute
+            var file: File? = null
+            try {
+                val engine = neuralTts ?: error("Neural model unavailable")
+                val start = System.nanoTime()
+                val result = piperPhonemizeText(text, LANGUAGE)
+                    ?: error("Phonemization failed")
+                val phonemes = try {
+                    Array(result.numSentences) { result.getPhonemes(it) }
+                } finally { result.close() }
+                check(phonemes.isNotEmpty())
+                if (id != requestId) return@execute
+                val config = GenerationConfig().apply {
+                    sid = SPEAKER_ID
+                    speed = SPEECH_SPEED
+                    silenceScale = SILENCE_SCALE
+                    phonemeCodepoints = phonemes
+                }
+                val audio = engine.generateWithConfig("", config)
+                if (id != requestId) return@execute
+                check(audio.samples.isNotEmpty() && audio.sampleRate == SAMPLE_RATE)
+                val wav = File.createTempFile("scout_neural_", ".wav", context.cacheDir)
+                file = wav
+                val leading = audio.sampleRate * LEADING_SILENCE_MS / 1000
+                val trailing = audio.sampleRate * TRAILING_SILENCE_MS / 1000
+                val paddedSamples = FloatArray(leading + audio.samples.size + trailing)
+                audio.samples.copyInto(paddedSamples, destinationOffset = leading)
+                val paddedAudio = GeneratedAudio(paddedSamples, audio.sampleRate)
+                check(paddedAudio.save(wav.absolutePath))
+                Log.i(NEURAL_TAG, "Audio padding: $LEADING_SILENCE_MS ms leading, $TRAILING_SILENCE_MS ms trailing")
+                Log.i(NEURAL_TAG, "Synthesis: ${(System.nanoTime() - start) / 1e9} seconds")
+                if (mainHandler.post {
+                        if (id == requestId && busy) playNeuralFile(wav, text, id)
+                        else wav.delete()
+                    }) file = null
+            } catch (e: Exception) {
+                Log.e(NEURAL_TAG, "Neural synthesis failed", e)
+                mainHandler.post { fallback(text, id) }
+            } catch (e: LinkageError) {
+                Log.e(NEURAL_TAG, "Native synthesis unavailable", e)
+                mainHandler.post { fallback(text, id) }
+            } finally { file?.delete() }
+        }
+    }
+
+    private fun playNeuralFile(file: File, text: String, id: Long) {
+        neuralPlaybackFile = file
+        try {
+            if (!requestAudioFocus()) {
+                finish(false)
+                return
+            }
+            val player = MediaPlayer()
+            neuralPlayer = player
+            player.setAudioAttributes(playbackAttributes)
+            player.setDataSource(file.absolutePath)
+            player.setOnPreparedListener {
+                if (id == requestId && neuralPlayer === it) {
+                    try {
+                        voiceStateHolder.setState(VoiceState.SPEAKING)
+                        it.start()
+                        Log.i(NEURAL_TAG, "Neural playback STARTED")
+                    } catch (e: Exception) {
+                        Log.e(NEURAL_TAG, "Playback start failed", e)
+                        fallback(text, id)
+                    }
+                }
+            }
+            player.setOnCompletionListener {
+                if (id == requestId && neuralPlayer === it) {
+                    Log.i(NEURAL_TAG, "Neural playback COMPLETED")
+                    finish(true)
+                }
+            }
+            player.setOnErrorListener { failed, what, extra ->
+                if (id == requestId && neuralPlayer === failed) {
+                    Log.e(NEURAL_TAG, "Playback error: $what, $extra")
+                    fallback(text, id)
+                }
+                true
+            }
+            player.prepareAsync()
+        } catch (e: Exception) {
+            Log.e(NEURAL_TAG, "Playback failed", e)
+            fallback(text, id)
+        }
+    }
+
+    private fun releaseNeuralPlayer() {
+        val player = neuralPlayer
+        neuralPlayer = null
+        try { player?.release() } catch (e: Exception) {
+            Log.w(NEURAL_TAG, "Player release failed", e)
+        }
+        neuralPlaybackFile?.delete()
+        neuralPlaybackFile = null
+    }
+
+    private fun fallback(text: String, id: Long) {
+        if (id != requestId || !busy) return
+        releaseNeuralPlayer()
+        abandonAudioFocus()
+        Log.w(TAG, "Using Android offline fallback")
+        if (isReady) speakInternal(text)
+        else if (!initializationFinished) pendingText = text
+        else finish(false)
     }
 
     private fun initializeTts() {
@@ -247,24 +322,24 @@ class VoiceOutputManager @Inject constructor(
         initializationFinished = true
         if (status != TextToSpeech.SUCCESS) {
             Log.e(TAG, "Initialization failed: $status")
-            pendingText = null
+            if (pendingText != null) finish(false)
             return
         }
 
-        val engine = tts ?: return
+        val engine = tts ?: run { if (pendingText != null) finish(false); return }
         Log.i(TAG, "Engine initialized")
 
         val selectedVoice = selectOfflineVoice(engine)
         if (selectedVoice == null) {
             Log.e(TAG, "No suitable installed offline voice")
-            pendingText = null
+            if (pendingText != null) finish(false)
             return
         }
 
         val result = engine.setVoice(selectedVoice)
         if (result != TextToSpeech.SUCCESS) {
             Log.e(TAG, "Unable to select offline voice")
-            pendingText = null
+            if (pendingText != null) finish(false)
             return
         }
 
@@ -274,7 +349,7 @@ class VoiceOutputManager @Inject constructor(
             actualVoice.name != selectedVoice.name
         ) {
             Log.e(TAG, "Offline voice verification failed")
-            pendingText = null
+            if (pendingText != null) finish(false)
             return
         }
 
@@ -287,9 +362,6 @@ class VoiceOutputManager @Inject constructor(
         Log.i(TAG, "Locale = ${actualVoice.locale}")
         Log.i(TAG, "Network required = ${actualVoice.isNetworkConnectionRequired}")
         Log.i(TAG, "Ready for offline speech")
-
-        // TEMPORARY OFFLINE TTS TEST
-        speak("Hello. I am Scout, your offline road trip companion.")
 
         val text = pendingText
         pendingText = null
@@ -341,7 +413,7 @@ class VoiceOutputManager @Inject constructor(
 
                 override fun onDone(utteranceId: String?) {
                     mainHandler.post {
-                        finishUtterance(utteranceId)
+                        finishUtterance(utteranceId, true)
                     }
                 }
 
@@ -349,89 +421,83 @@ class VoiceOutputManager @Inject constructor(
                 override fun onError(utteranceId: String?) {
                     mainHandler.post {
                         Log.e(TAG, "Speech error")
-                        finishUtterance(utteranceId)
+                        finishUtterance(utteranceId, false)
                     }
                 }
 
                 override fun onError(utteranceId: String?, errorCode: Int) {
                     mainHandler.post {
                         Log.e(TAG, "Error code = $errorCode")
-                        finishUtterance(utteranceId)
+                        finishUtterance(utteranceId, false)
                     }
                 }
 
                 override fun onStop(utteranceId: String?, interrupted: Boolean) {
                     mainHandler.post {
-                        finishUtterance(utteranceId)
+                        finishUtterance(utteranceId, false)
                     }
                 }
             }
         )
     }
 
-    fun speak(text: String) {
-        if (text.isBlank()) return
+    fun speak(text: String) = speak(text, null)
+
+    fun speak(text: String, onComplete: ((Boolean) -> Unit)?) {
         mainHandler.post {
-            if (!isReady) {
-                if (!initializationFinished) {
-                    pendingText = text
-                    Log.w(TAG, "Waiting for initialization")
-                } else {
-                    Log.e(TAG, "Offline speech unavailable")
-                }
+            stopInternal()
+            if (text.isBlank()) {
+                onComplete?.invoke(false)
                 return@post
             }
-            speakInternal(text)
+            busy = true
+            completion = onComplete
+            val id = requestId
+            voiceStateHolder.setState(VoiceState.PROCESSING)
+            // Initialization is queued before synthesis on the same executor.
+            synthesize(text, id)
         }
     }
 
     private fun speakInternal(text: String) {
-        val engine = tts ?: return
-        val selectedVoice = offlineVoice ?: return
-
-        if (engine.setVoice(selectedVoice) != TextToSpeech.SUCCESS) {
-            Log.e(TAG, "Unable to restore offline voice")
-            return
-        }
-
-        val actualVoice = engine.voice
-        if (actualVoice == null ||
-            actualVoice.isNetworkConnectionRequired ||
-            actualVoice.name != selectedVoice.name
-        ) {
-            Log.e(TAG, "Speech blocked: offline voice verification failed")
-            return
-        }
-
-        if (!requestAudioFocus()) {
-            Log.w(TAG, "Speech blocked: audio focus denied")
-            return
-        }
-
-        val utteranceId = "COPILOT_TTS_${UUID.randomUUID()}"
-        activeUtteranceId = utteranceId
-        voiceStateHolder.setState(VoiceState.SPEAKING)
-
-        Log.i(TAG, "Speaking with ${actualVoice.name}")
-        val result = engine.speak(
-            text,
-            TextToSpeech.QUEUE_FLUSH,
-            null,
-            utteranceId
-        )
-
-        if (result != TextToSpeech.SUCCESS) {
-            Log.e(TAG, "speak() failed: $result")
-            finishUtterance(utteranceId)
+        try {
+            val engine = tts ?: error("Offline TTS unavailable")
+            val selected = offlineVoice ?: error("Offline voice unavailable")
+            check(engine.setVoice(selected) == TextToSpeech.SUCCESS)
+            val actual = engine.voice
+            check(actual != null && !actual.isNetworkConnectionRequired && actual.name == selected.name)
+            if (!requestAudioFocus()) {
+                finish(false)
+                return
+            }
+            val id = "COPILOT_TTS_${UUID.randomUUID()}"
+            activeUtteranceId = id
+            voiceStateHolder.setState(VoiceState.SPEAKING)
+            check(engine.speak(text, TextToSpeech.QUEUE_FLUSH, null, id) == TextToSpeech.SUCCESS)
+        } catch (e: Exception) {
+            Log.e(TAG, "Offline fallback failed", e)
+            finish(false)
         }
     }
 
-    private fun finishUtterance(utteranceId: String?) {
+    private fun finishUtterance(utteranceId: String?, success: Boolean) {
         if (utteranceId == null || utteranceId != activeUtteranceId) return
+        finish(success)
+    }
+
+    private fun finish(success: Boolean) {
+        requestId++
+        val wasBusy = busy
+        busy = false
+        val callback = completion
+        completion = null
+        pendingText = null
         activeUtteranceId = null
-        voiceStateHolder.setState(VoiceState.IDLE)
+        releaseNeuralPlayer()
+        tts?.stop()
         abandonAudioFocus()
-        Log.i(TAG, "Speech session completed")
+        if (wasBusy) voiceStateHolder.setState(VoiceState.IDLE)
+        if (callback != null) mainHandler.post { callback(success) }
     }
 
     private fun requestAudioFocus(): Boolean {
@@ -476,14 +542,8 @@ class VoiceOutputManager @Inject constructor(
     }
 
     private fun stopInternal() {
-        pendingText = null
-        val wasSpeaking = activeUtteranceId != null
-        activeUtteranceId = null
-        tts?.stop()
-        if (wasSpeaking) {
-            voiceStateHolder.setState(VoiceState.IDLE)
-        }
-        abandonAudioFocus()
+        finish(false)
         Log.d(TAG, "Speech stopped")
     }
 }
+
